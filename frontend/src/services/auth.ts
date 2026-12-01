@@ -57,6 +57,19 @@ export async function logout() {
   return { ok: true };
 }
 
+// ── GET /api/auth/me ────────────────────────────────────────────
+
+export interface MeData extends AuthUser {
+  role: 'user' | 'admin';
+  status: 'active' | 'inactive';
+}
+
+/** Profil user yang sedang login, termasuk role (dipakai untuk mengarahkan admin). */
+export async function getMe() {
+  const res = await api<MeData>('/auth/me');
+  return res.data;
+}
+
 // ── Password reset (placeholder — backend endpoint not yet built) ──
 
 export async function requestPasswordReset(_email: string) {

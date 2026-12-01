@@ -9,7 +9,7 @@ import PrimaryButton from '@/components/ui/PrimaryButton';
 import Checkbox from '@/components/ui/Checkbox';
 import { Colors, Radius } from '@/constants/auth-theme';
 import { isValidEmail, isValidPassword } from '@/utils/validators';
-import { login, ApiError } from '@/services/auth';
+import { login, getMe, ApiError } from '@/services/auth';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -30,7 +30,9 @@ export default function LoginScreen() {
       setLoading(true);
       setErrors((e) => ({ ...e, general: undefined }));
       await login(email.trim(), password);
-      router.replace('/home'); // Dashboard utama
+      // admin diarahkan ke panel admin, selain itu ke dashboard utama
+      const me = await getMe().catch(() => null);
+      router.replace(me?.role === 'admin' ? '/admin' : '/home');
     } catch (err) {
       if (err instanceof ApiError) {
         setErrors((e) => ({ ...e, general: err.message }));
