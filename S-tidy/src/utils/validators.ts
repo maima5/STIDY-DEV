@@ -1,3 +1,10 @@
+import {
+  ALLOWED_SUMMARY_EXTENSIONS,
+  AI_SUMMARY_ERRORS,
+  MAX_SUMMARY_FILE_SIZE_BYTES,
+} from '@/constants/ai-summary-data';
+import { SelectedDocumentFile } from '@/types/ai-summary';
+
 export const isValidEmail = (v: string) => /^\S+@\S+\.\S+$/.test(v.trim());
 export const isValidPassword = (v: string) => v.length >= 8;
 
@@ -64,6 +71,38 @@ export function validateConfirmPassword(
 export function validateCurrentPassword(currentPassword: string): string | null {
   if (!currentPassword || currentPassword.length === 0) {
     return 'Kata sandi saat ini harus diisi.';
+  }
+  return null;
+}
+
+/**
+ * Validates AI Summary text input.
+ * Returns Indonesian alert string when empty or non-alphanumeric, or null if valid.
+ */
+export function validateSummaryText(text: string): string | null {
+  const trimmed = text.trim();
+  if (trimmed.length === 0) {
+    return AI_SUMMARY_ERRORS.emptyText;
+  }
+  if (!/[a-zA-Z0-9\u00C0-\u024F]/.test(trimmed)) {
+    return AI_SUMMARY_ERRORS.invalidText;
+  }
+  return null;
+}
+
+/**
+ * Validates AI Summary uploaded file.
+ */
+export function validateSummaryFile(file: SelectedDocumentFile | null): string | null {
+  if (!file) {
+    return AI_SUMMARY_ERRORS.emptyFile;
+  }
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (!ALLOWED_SUMMARY_EXTENSIONS.includes(ext)) {
+    return AI_SUMMARY_ERRORS.invalidFileFormat;
+  }
+  if (file.size && file.size > MAX_SUMMARY_FILE_SIZE_BYTES) {
+    return AI_SUMMARY_ERRORS.fileTooLarge;
   }
   return null;
 }
