@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Dimensions, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Dimensions, Modal, Pressable, StyleSheet, Text, View, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { Href, router, usePathname } from 'expo-router';
 import { Colors } from '@/constants/auth-theme';
 import { MOCK_USER } from '@/constants/mock-user';
 import { useDrawer } from '@/context/drawer-context';
+import { useProfileContext } from '@/context/profile-context';
 import { logout } from '@/services/auth';
 
 const W = Math.min(Dimensions.get('window').width * 0.82, 320);
@@ -26,6 +27,23 @@ export default function AppDrawer() {
   const x = useRef(new Animated.Value(-W)).current;
   const [mounted, setMounted] = useState(false);
 
+  // Read profile state from global context, fallback to MOCK_USER
+  let profileName = MOCK_USER.name;
+  let profileRole = MOCK_USER.role;
+  let profileAvatarUri: string | null = null;
+  try {
+    const profileCtx = useProfileContext();
+    if (profileCtx?.profile?.name) {
+      profileName = profileCtx.profile.name;
+      profileRole = profileCtx.profile.role;
+      profileAvatarUri = profileCtx.profile.avatarUri || null;
+    }
+  } catch {
+    // Graceful fallback if context isn't mounted yet
+  }
+
+  const isProfileActive = pathname === '/profile' || pathname.endsWith('/profile');
+
   useEffect(() => {
     if (open) {
       setMounted(true);
@@ -38,7 +56,7 @@ export default function AppDrawer() {
 
   const go = (href: string) => {
     closeDrawer();
-    if (pathname !== href) router.navigate(href as Href);
+    router.navigate(href as Href);
   };
 
   const onLogout = async () => {
@@ -66,19 +84,46 @@ export default function AppDrawer() {
             </LinearGradient>
             <Text style={styles.brand}>S-Tidy</Text>
           </View>
-          <Pressable style={styles.close} onPress={closeDrawer}>
+          <Pressable style={styles.close} onPress={closeDrawer} accessibilityLabel="Tutup Menu">
             <Feather name="x" size={20} color={Colors.muted} />
           </Pressable>
         </View>
 
-        {/* profil */}
-        <LinearGradient colors={['#0E8A70', '#2FAE8F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.profile}>
-          <View style={styles.pAvatar}><Feather name="user" size={22} color="#fff" /></View>
-          <View>
-            <Text style={styles.pName}>{MOCK_USER.name}</Text>
-            <Text style={styles.pRole}>{MOCK_USER.role}</Text>
-          </View>
-        </LinearGradient>
+        {/* profil card - clickable to navigate to profile page */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.profilePressable,
+            pressed && styles.profilePressed,
+            isProfileActive && styles.profileCardActive,
+          ]}
+          onPress={() => go('/profile')}
+          accessibilityRole="button"
+          accessibilityLabel="Buka Profil Saya"
+        >
+          <LinearGradient
+            colors={['#0E8A70', '#2FAE8F']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.profile}
+          >
+            <View style={styles.pAvatar}>
+              {profileAvatarUri ? (
+                <Image
+                  source={{ uri: profileAvatarUri }}
+                  style={styles.pAvatarImage}
+                  resizeMode="cover"
+                />
+              ) : (
+                <Feather name="user" size={22} color="#fff" />
+              )}
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pName} numberOfLines={1}>{profileName}</Text>
+              <Text style={styles.pRole} numberOfLines={1}>{profileRole}</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color="rgba(255,255,255,0.7)" />
+          </LinearGradient>
+        </Pressable>
 
         <Text style={styles.section}>MENU UTAMA</Text>
         {MENU.map((m) => {
@@ -120,12 +165,58 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: Colors.border,
     backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
   },
-  profile: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20 },
-  pAvatar: { width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  profilePressable: {
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  profilePressed: {
+    opacity: 0.9,
+    transform: [{ scale: 0.98 }],
+  },
+  profileCardActive: {
+    borderWidth: 2,
+    borderColor: Colors.deep,
+  },
+  profile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 20,
+  },
+  pAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  pAvatarImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 14,
+  },
   pName: { color: '#fff', fontWeight: '700', fontSize: 15 },
   pRole: { color: 'rgba(255,255,255,0.8)', fontSize: 11, marginTop: 2 },
-  section: { fontSize: 10.5, letterSpacing: 1.5, fontWeight: '700', color: Colors.muted, marginTop: 24, marginBottom: 10, marginLeft: 4 },
-  item: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 14, borderRadius: 16 },
+  section: {
+    fontSize: 10.5,
+    letterSpacing: 1.5,
+    fontWeight: '700',
+    color: Colors.muted,
+    marginTop: 24,
+    marginBottom: 10,
+    marginLeft: 4,
+  },
+  item: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 15,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+  },
   itemActive: { backgroundColor: '#E6F4EF' },
   itemText: { fontSize: 14, fontWeight: '600', color: Colors.text, flex: 1 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: Colors.primary },
