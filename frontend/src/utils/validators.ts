@@ -77,13 +77,11 @@ export function validateEmail(email: string): string | null {
  * Returns exact error message from design: "Kata sandi baru harus terdiri dari minimal 8 karakter."
  */
 export function validateNewPassword(password: string): string | null {
-  if (!password || password.length === 0) {
+  if (!password || password.length < 8) {
     return 'Kata sandi baru harus terdiri dari minimal 8 karakter.';
   }
-  if (password.length < 8) {
-    return 'Kata sandi baru harus terdiri dari minimal 8 karakter.';
-  }
-  return null;
+  // aturan kekuatan yang sama dengan backend (passwordRule)
+  return passwordError(password) ?? null;
 }
 
 /**

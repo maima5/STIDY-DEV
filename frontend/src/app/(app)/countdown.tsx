@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -17,7 +18,8 @@ import ExamFormModal from '@/components/countdown/ExamFormModal';
 import DeleteExamModal from '@/components/countdown/DeleteExamModal';
 import CountdownCircle from '@/components/countdown/CountdownCircle';
 import { useCountdown } from '@/hooks/use-countdown';
-import { getExams } from '@/services/exam-service';
+import { createExam, deleteExam, getExams, updateExam } from '@/services/exam-service';
+import { ApiError } from '@/services/api';
 import { formatTimeLeft } from '@/utils/time';
 import { downloadExamPdf } from '@/utils/pdf-export';
 import { Colors, Radius } from '@/constants/auth-theme';
@@ -84,7 +86,10 @@ export default function CountdownScreen() {
   const [downloading, setDownloading] = useState(false);
 
   const loadExams = useCallback(async () => {
-    const data = await getExams();
+    const data = await getExams().catch((err) => {
+      console.error('Failed to load exams:', err);
+      return [] as Exam[];
+    });
     setExams(data);
   }, []);
 
@@ -102,31 +107,41 @@ export default function CountdownScreen() {
     e.subject.toLowerCase().includes(search.toLowerCase()),
   );
 
-  const handleAdd = (data: Omit<Exam, 'id'>) => {
-    const newExam: Exam = { ...data, id: String(Date.now()) };
-    setExams((prev) =>
-      [...prev, newExam].sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-      ),
-    );
-    setShowAddModal(false);
+  const byDate = (a: Exam, b: Exam) => new Date(a.date).getTime() - new Date(b.date).getTime();
+  const showError = (err: unknown, fallback: string) =>
+    Alert.alert('Gagal', err instanceof ApiError ? err.message : fallback);
+
+  const handleAdd = async (data: Omit<Exam, 'id'>) => {
+    try {
+      const created = await createExam(data);
+      setExams((prev) => [...prev, created].sort(byDate));
+      setShowAddModal(false);
+    } catch (err) {
+      showError(err, 'Ujian gagal ditambahkan. Coba lagi.');
+    }
   };
 
-  const handleEdit = (data: Omit<Exam, 'id'>) => {
+  const handleEdit = async (data: Omit<Exam, 'id'>) => {
     if (!editExam) return;
-    setExams((prev) =>
-      prev
-        .map((e) => (e.id === editExam.id ? { ...e, ...data } : e))
-        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()),
-    );
-    setEditExam(undefined);
+    try {
+      const updated = await updateExam(editExam.id, data);
+      setExams((prev) => prev.map((e) => (e.id === updated.id ? updated : e)).sort(byDate));
+      setEditExam(undefined);
+    } catch (err) {
+      showError(err, 'Perubahan ujian gagal disimpan. Coba lagi.');
+    }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    setExams((prev) => prev.filter((e) => e.id !== deleteTarget.id));
-    setDeleteTarget(undefined);
-    setExpandedId(null);
+    try {
+      await deleteExam(deleteTarget.id);
+      setExams((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+      setDeleteTarget(undefined);
+      setExpandedId(null);
+    } catch (err) {
+      showError(err, 'Ujian gagal dihapus. Coba lagi.');
+    }
   };
 
   const handleDownload = async () => {

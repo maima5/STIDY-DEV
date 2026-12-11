@@ -36,6 +36,8 @@ export default function AiSummaryScreen() {
     handleBack,
     handleBackToDashboard,
     handleUpgradePress,
+    quotaNote,
+    isPremium,
     handlePickFile,
     handleClearFile,
     handleSummarize,
@@ -72,7 +74,7 @@ export default function AiSummaryScreen() {
             />
 
             {/* Promo Banner */}
-            <AiPromoBanner onUpgradePress={handleUpgradePress} />
+            <AiPromoBanner onUpgradePress={handleUpgradePress} note={quotaNote} isPremium={isPremium} />
 
             {/* Segmented Control: Teks / Unggah File */}
             <AiInputModeTabs mode={inputMode} onChangeMode={handleModeChange} />

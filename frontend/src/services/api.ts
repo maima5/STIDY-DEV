@@ -8,10 +8,27 @@ const SecureStore =
 
 // Android emulator uses 10.0.2.2 to reach the host machine's localhost.
 // iOS simulator and web can use localhost directly.
-const BASE_URL =
+export const BASE_URL =
   Platform.OS === 'android'
     ? 'http://10.0.2.2:4000/api'
     : 'http://localhost:4000/api';
+
+/** URL lengkap untuk path relatif dari backend (mis. avatarPath "/profile/avatar/<id>?v=..."). */
+export const apiUrl = (path: string | null | undefined) => (path ? `${BASE_URL}${path}` : null);
+
+/**
+ * Siapkan file lokal (uri dari image/document picker) untuk FormData.
+ * Native: objek { uri, name, type } dibaca langsung oleh fetch React Native.
+ * Web: uri berupa blob:/data: sehingga perlu diubah menjadi Blob terlebih dahulu.
+ */
+export async function appendFile(form: FormData, field: string, file: { uri: string; name: string; type: string }) {
+  if (Platform.OS === 'web') {
+    const blob = await (await fetch(file.uri)).blob();
+    form.append(field, blob, file.name);
+  } else {
+    form.append(field, file as unknown as Blob);
+  }
+}
 
 const TOKEN_KEY = 'access_token';
 
@@ -94,9 +111,12 @@ export async function api<T = unknown>(
   path: string,
   { body, noAuth, ...init }: RequestOptions = {},
 ): Promise<ApiOk<T>> {
+  // FormData (unggah file): biarkan fetch mengisi Content-Type multipart beserta boundary-nya
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
+
   const doFetch = async (retry: boolean): Promise<ApiOk<T>> => {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(init.headers as Record<string, string>),
     };
 
@@ -108,7 +128,7 @@ export async function api<T = unknown>(
     const res = await fetch(`${BASE_URL}${path}`, {
       ...init,
       headers,
-      body: body != null ? JSON.stringify(body) : undefined,
+      body: body == null ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
     });
 
     const json: ApiResponse<T> = await res.json();

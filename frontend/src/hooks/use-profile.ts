@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useProfileContext } from '@/context/profile-context';
 import { pickImageFromLibrary, takePhotoWithCamera } from '@/utils/image-picker';
 
@@ -14,7 +14,11 @@ export function useProfile() {
     updateAvatar,
     toggleNotifications,
     logout,
+    refresh,
   } = useProfileContext();
+
+  // statistik (jam fokus, sesi, hari aktif) bisa berubah setelah sesi fokus selesai
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
   const [isAvatarPickerVisible, setIsAvatarPickerVisible] = useState(false);
 

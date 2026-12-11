@@ -16,7 +16,11 @@ export default function EmailSentScreen() {
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const onResend = async () => {
-    await requestPasswordReset(email);
+    try {
+      await requestPasswordReset(email);
+    } catch {
+      return; // gagal kirim ulang: biarkan user mencoba lagi
+    }
     setResent(true);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setResent(false), 3000);

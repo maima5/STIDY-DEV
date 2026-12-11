@@ -1,10 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Alert } from 'react-native';
 import { AiSummaryItem, GenerateSummaryPayload } from '@/types/ai-summary';
-import { INITIAL_SUMMARY_HISTORY } from '@/constants/ai-summary-data';
 import {
+  deleteSummary as apiDeleteSummary,
   fetchSummaryHistory,
   generateAiSummary as apiGenerateAiSummary,
+  saveSummary as apiSaveSummary,
 } from '@/services/ai-summary';
+import { ApiError } from '@/services/api';
 
 interface AiSummaryContextType {
   history: AiSummaryItem[];
@@ -22,7 +25,7 @@ interface AiSummaryContextType {
 const AiSummaryContext = createContext<AiSummaryContextType | undefined>(undefined);
 
 export function AiSummaryProvider({ children }: { children: React.ReactNode }) {
-  const [history, setHistory] = useState<AiSummaryItem[]>(INITIAL_SUMMARY_HISTORY);
+  const [history, setHistory] = useState<AiSummaryItem[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [pendingPayload, setPendingPayload] = useState<GenerateSummaryPayload | null>(null);
   const [currentResult, setCurrentResultState] = useState<AiSummaryItem | null>(null);
@@ -61,17 +64,23 @@ export function AiSummaryProvider({ children }: { children: React.ReactNode }) {
 
   const saveCurrentResult = () => {
     if (!currentResult) return;
-    setHistory((prev) => {
-      if (prev.some((item) => item.id === currentResult.id)) {
-        return prev;
-      }
-      return [currentResult, ...prev];
-    });
+    const item = currentResult;
+    setHistory((prev) => (prev.some((h) => h.id === item.id) ? prev : [item, ...prev]));
     setIsCurrentSaved(true);
+    apiSaveSummary(item.id).catch((err) => {
+      setHistory((prev) => prev.filter((h) => h.id !== item.id));
+      setIsCurrentSaved(false);
+      Alert.alert('Gagal Menyimpan', err instanceof ApiError ? err.message : 'Ringkasan belum tersimpan. Coba lagi.');
+    });
   };
 
   const deleteSummary = (id: string) => {
+    const previous = history;
     setHistory((prev) => prev.filter((item) => item.id !== id));
+    apiDeleteSummary(id).catch((err) => {
+      setHistory(previous);
+      Alert.alert('Gagal Menghapus', err instanceof ApiError ? err.message : 'Ringkasan belum terhapus. Coba lagi.');
+    });
   };
 
   return (

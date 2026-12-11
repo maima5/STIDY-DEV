@@ -1,4 +1,5 @@
 import { ErrorRequestHandler, RequestHandler, Response } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../utils/errors';
 
@@ -15,6 +16,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
   if (err instanceof AppError) return fail(res, err.status, err.code, err.message, err.details);
   if (err?.type === 'entity.parse.failed') return fail(res, 400, 'INVALID_JSON', 'Body bukan JSON yang valid');
+  if (err?.type === 'entity.too.large') return fail(res, 413, 'PAYLOAD_TOO_LARGE', 'Data yang dikirim terlalu besar');
+  if (err instanceof MulterError) {
+    return err.code === 'LIMIT_FILE_SIZE'
+      ? fail(res, 413, 'FILE_TOO_LARGE', 'Ukuran file melebihi batas')
+      : fail(res, 400, 'INVALID_UPLOAD', 'Unggahan file tidak valid');
+  }
   if (err?.code === '23505') return fail(res, 409, 'CONFLICT', 'Data sudah ada');                  // pg unique violation
   if (err?.code === '22P02') return fail(res, 400, 'BAD_REQUEST', 'Format parameter tidak valid'); // pg invalid uuid
 

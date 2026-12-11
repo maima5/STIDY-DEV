@@ -5,6 +5,7 @@ import { useProfileContext } from '@/context/profile-context';
 import { validateFullName, validateEmail } from '@/utils/validators';
 import { pickImageFromLibrary, takePhotoWithCamera } from '@/utils/image-picker';
 import { PersonalInfoFormErrors } from '@/types/profile';
+import { ApiError } from '@/services/api';
 
 export function usePersonalInfo() {
   const { profile, updateProfile, updateAvatar, isLoading } = useProfileContext();
@@ -88,12 +89,15 @@ export function usePersonalInfo() {
     setErrors({});
     setIsSubmitting(true);
     try {
-      await updateProfile({
+      // foto profil sudah diunggah saat dipilih; di sini cukup nama & email
+      const { emailChangeSentTo } = await updateProfile({
         name: name.trim(),
         email: email.trim(),
-        avatarUri,
       });
-      Alert.alert('Berhasil', 'Informasi pribadi berhasil disimpan!', [
+      const message = emailChangeSentTo
+        ? `Informasi pribadi disimpan. Tautan konfirmasi telah dikirim ke ${emailChangeSentTo}; email baru berlaku setelah tautan tersebut dibuka.`
+        : 'Informasi pribadi berhasil disimpan!';
+      Alert.alert('Berhasil', message, [
         {
           text: 'OK',
           onPress: () => {
@@ -105,8 +109,12 @@ export function usePersonalInfo() {
           },
         },
       ]);
-    } catch {
-      Alert.alert('Gagal', 'Terjadi kesalahan saat menyimpan perubahan.');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'EMAIL_TAKEN') {
+        setErrors({ email: err.message });
+      } else {
+        Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Terjadi kesalahan saat menyimpan perubahan.');
+      }
     } finally {
       setIsSubmitting(false);
     }

@@ -1,9 +1,9 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import { env } from '../config/env';
+import { env, isTest } from '../config/env';
 
-const BCRYPT_COST = 12;
+const BCRYPT_COST = isTest ? 4 : 12; // cost rendah hanya untuk test agar cepat
 
 export const hashPassword = (plain: string) => bcrypt.hash(plain, BCRYPT_COST);
 export const verifyPassword = (plain: string, hash: string) => bcrypt.compare(plain, hash);

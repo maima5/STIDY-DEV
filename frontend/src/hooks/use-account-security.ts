@@ -10,6 +10,7 @@ import {
 import { changePassword } from '@/services/security';
 import { PRIVACY_POLICY_SUMMARY } from '@/constants/security-data';
 import { PasswordChangeErrors } from '@/types/security';
+import { ApiError } from '@/services/api';
 
 export function useAccountSecurity() {
   const { securityPreferences, updateSecurityPreferences } = useProfileContext();
@@ -112,8 +113,14 @@ export function useAccountSecurity() {
           },
         ]
       );
-    } catch {
-      Alert.alert('Gagal', 'Terjadi kesalahan saat memperbarui keamanan akun.');
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'WRONG_PASSWORD') {
+        setErrors({ currentPassword: err.message });
+      } else if (err instanceof ApiError && err.code === 'SAME_PASSWORD') {
+        setErrors({ newPassword: err.message });
+      } else {
+        Alert.alert('Gagal', err instanceof ApiError ? err.message : 'Terjadi kesalahan saat memperbarui keamanan akun.');
+      }
     } finally {
       setIsSubmitting(false);
     }

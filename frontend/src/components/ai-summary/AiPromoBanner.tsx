@@ -7,9 +7,13 @@ import { AI_PROMO_COPY } from '@/constants/ai-summary-data';
 
 interface AiPromoBannerProps {
   onUpgradePress: () => void;
+  /** Info kuota, mis. "Sisa 1 ringkasan gratis hari ini" */
+  note?: string;
+  /** Akun premium: tombol menjadi "Kelola" */
+  isPremium?: boolean;
 }
 
-export default function AiPromoBanner({ onUpgradePress }: AiPromoBannerProps) {
+export default function AiPromoBanner({ onUpgradePress, note, isPremium }: AiPromoBannerProps) {
   return (
     <LinearGradient
       colors={['#118B70', '#2EAE8F']}
@@ -28,15 +32,16 @@ export default function AiPromoBanner({ onUpgradePress }: AiPromoBannerProps) {
       <View style={styles.textCol}>
         <Text style={styles.eyebrow}>{AI_PROMO_COPY.eyebrow}</Text>
         <Text style={styles.headline}>{AI_PROMO_COPY.headline}</Text>
+        {!!note && <Text style={styles.note}>{note}</Text>}
       </View>
 
       <Pressable
         onPress={onUpgradePress}
         style={({ pressed }) => [styles.upgradeBtn, pressed && styles.upgradeBtnPressed]}
         accessibilityRole="button"
-        accessibilityLabel="Upgrade plan"
+        accessibilityLabel={isPremium ? 'Kelola paket' : 'Upgrade plan'}
       >
-        <Text style={styles.upgradeText}>{AI_PROMO_COPY.cta}</Text>
+        <Text style={styles.upgradeText}>{isPremium ? 'Kelola' : AI_PROMO_COPY.cta}</Text>
         <Feather name="chevron-right" size={14} color="#FFFFFF" />
       </Pressable>
     </LinearGradient>
@@ -44,6 +49,12 @@ export default function AiPromoBanner({ onUpgradePress }: AiPromoBannerProps) {
 }
 
 const styles = StyleSheet.create({
+  note: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: 'rgba(255,255,255,0.92)',
+    marginTop: 4,
+  },
   banner: {
     borderRadius: AiSummaryLayout.bannerRadius,
     paddingVertical: 14,

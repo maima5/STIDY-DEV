@@ -8,7 +8,7 @@ import TextField from '@/components/ui/TextField';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import { Colors, Radius } from '@/constants/auth-theme';
 import { isValidEmail } from '@/utils/validators';
-import { requestPasswordReset } from '@/services/auth';
+import { ApiError, requestPasswordReset } from '@/services/auth';
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
@@ -25,6 +25,8 @@ export default function ForgotPasswordScreen() {
       setLoading(true);
       await requestPasswordReset(email.trim());
       router.push({ pathname: '/email-sent', params: { email: email.trim() } });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Gagal mengirim instruksi. Periksa koneksi lalu coba lagi.');
     } finally {
       setLoading(false);
     }

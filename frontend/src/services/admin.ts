@@ -1,7 +1,7 @@
 // Service Panel Admin (spesifikasi bagian 11).
-// Backend belum punya endpoint admin, jadi semua fungsi memakai data mock selama USE_MOCK = true.
-// Setiap fungsi sudah berisi panggilan api() ke endpoint rencana, sehingga nanti cukup ubah USE_MOCK.
-import { api, ApiError } from './api';
+// Memakai endpoint backend /api/admin (lihat backend/src/modules/admin/admin.routes.ts).
+// Ubah USE_MOCK menjadi true untuk mencoba tampilan dengan data mock tanpa backend.
+import { api, ApiError, setToken } from './api';
 import {
   MOCK_ADMIN_PROFILE, MOCK_LOGS, MOCK_NOTIFICATIONS, MOCK_STATS, MOCK_SUMMARY, MOCK_USERS,
 } from '@/constants/mock-admin';
@@ -10,7 +10,7 @@ import type {
   AuditLog, LogFilter, UserQuery, UserStatus,
 } from '@/types/admin';
 
-export const USE_MOCK = true;
+export const USE_MOCK = false;
 
 /** Jeda palsu agar loading terlihat seperti memanggil server. */
 const MOCK_DELAY = 600;
@@ -223,7 +223,9 @@ export async function requestEmailChange(email: string): Promise<void> {
 /** POST /api/auth/change-password  body { currentPassword, newPassword } */
 export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
   if (!USE_MOCK) {
-    await api('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } });
+    // sesi lama dicabut backend; simpan access token baru agar admin tetap masuk
+    const res = await api<{ accessToken: string }>('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } });
+    await setToken(res.data.accessToken);
     return;
   }
   await mock(() => undefined);

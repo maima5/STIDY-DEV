@@ -1,62 +1,62 @@
+import { api } from './api';
 import { Exam } from '@/types/countdown';
 
-/**
- * Data mock daftar ujian.
- * TODO: ganti dengan fetch ke backend.
- */
-const MOCK_EXAMS: Exam[] = [
-  {
-    id: '1',
-    subject: 'Bahasa Indonesia',
-    date: '2026-11-28T10:00:00+07:00',
-    time: '10.00',
-    room: 'Ruang B-204',
-    notes: 'Bawa kamus dan kartu ujian.',
-  },
-  {
-    id: '2',
-    subject: 'Matematika Diskrit',
-    date: '2026-12-10T08:30:00+07:00',
-    time: '08.30',
-    room: 'Ruang A-101',
-  },
-  {
-    id: '3',
-    subject: 'Kimia Dasar',
-    date: '2026-12-18T13:00:00+07:00',
-    time: '13.00',
-    room: 'Lab Kimia',
-  },
-  {
-    id: '4',
-    subject: 'Sistem Informasi',
-    date: '2027-01-08T09:00:00+07:00',
-    time: '09.00',
-    room: 'Ruang C-302',
-  },
-];
+// Backend: /api/exams (lihat backend/src/modules/exams/exams.routes.ts)
 
-/** Ambil semua ujian, diurutkan berdasarkan tanggal terdekat */
+interface ExamDto {
+  id: string;
+  subject: string;
+  /** ISO (UTC) */
+  examAt: string;
+  /** Tanggal di zona waktu aplikasi (WIB), "YYYY-MM-DD" */
+  localDate: string;
+  /** Jam di zona waktu aplikasi, "HH.MM" */
+  time: string;
+  room: string | null;
+  notes: string | null;
+}
+
+// `date` memakai tanggal lokal + offset WIB, sama seperti yang dibuat ExamFormModal,
+// supaya exam.date.slice(0, 10) tetap tanggal ujian yang benar.
+const toExam = (e: ExamDto): Exam => ({
+  id: e.id,
+  subject: e.subject,
+  date: `${e.localDate}T${e.time.replace('.', ':')}:00+07:00`,
+  time: e.time,
+  room: e.room ?? undefined,
+  notes: e.notes ?? undefined,
+});
+
+const toBody = (data: Partial<Omit<Exam, 'id'>>) => ({
+  ...(data.subject !== undefined && { subject: data.subject.trim() }),
+  ...(data.date !== undefined && { examAt: data.date }),
+  ...(data.room !== undefined && { room: data.room.trim() || null }),
+  ...(data.notes !== undefined && { notes: data.notes.trim() || null }),
+});
+
+/** Semua ujian, diurutkan dari tanggal terdekat */
 export async function getExams(): Promise<Exam[]> {
-  // simulasi delay network
-  return new Promise((resolve) =>
-    setTimeout(() => resolve([...MOCK_EXAMS].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())), 300),
-  );
+  return (await api<ExamDto[]>('/exams')).data.map(toExam);
 }
 
-/** Ambil ujian berdasarkan ID */
 export async function getExamById(id: string): Promise<Exam | undefined> {
-  return new Promise((resolve) =>
-    setTimeout(() => resolve(MOCK_EXAMS.find((e) => e.id === id)), 200),
-  );
+  return toExam((await api<ExamDto>(`/exams/${id}`)).data);
 }
 
-/** Ambil ujian terdekat (deadline paling cepat setelah sekarang) */
+/** Ujian terdekat yang belum lewat */
 export async function getNextExam(): Promise<Exam | undefined> {
-  const now = Date.now();
-  const upcoming = MOCK_EXAMS
-    .filter((e) => new Date(e.date).getTime() > now)
-    .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-  return new Promise((resolve) => setTimeout(() => resolve(upcoming[0]), 200));
+  const { data } = await api<ExamDto | null>('/exams/next');
+  return data ? toExam(data) : undefined;
 }
 
+export async function createExam(data: Omit<Exam, 'id'>): Promise<Exam> {
+  return toExam((await api<ExamDto>('/exams', { method: 'POST', body: toBody(data) })).data);
+}
+
+export async function updateExam(id: string, data: Partial<Omit<Exam, 'id'>>): Promise<Exam> {
+  return toExam((await api<ExamDto>(`/exams/${id}`, { method: 'PATCH', body: toBody(data) })).data);
+}
+
+export async function deleteExam(id: string): Promise<void> {
+  await api(`/exams/${id}`, { method: 'DELETE' });
+}

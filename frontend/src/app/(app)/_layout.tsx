@@ -19,6 +19,7 @@ export default function AppLayout() {
                 <Stack.Screen name="personal-info" options={{ headerShown: false }} />
                 <Stack.Screen name="account-security" options={{ headerShown: false }} />
                 <Stack.Screen name="help-center" options={{ headerShown: false }} />
+                <Stack.Screen name="upgrade" options={{ headerShown: false }} />
               </Stack>
               <AppDrawer />
             </FocusProvider>

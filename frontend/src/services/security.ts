@@ -1,41 +1,32 @@
+import { api, setToken } from './api';
 import { PasswordChangeFormData, SecurityPreferences } from '@/types/security';
-import { INITIAL_SECURITY_PREFERENCES } from '@/constants/security-data';
 
 /**
- * Service to change the user's password.
- * Prepared for backend integration (Supabase / REST API).
+ * POST /api/auth/change-password. Backend mencabut semua sesi lama dan mengirim access token baru,
+ * jadi token baru langsung disimpan agar user tetap masuk di perangkat ini.
  */
 export async function changePassword(
   data: PasswordChangeFormData
 ): Promise<{ success: boolean; message: string }> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  return {
-    success: true,
-    message: 'Kata sandi berhasil diperbarui.',
-  };
+  const res = await api<{ accessToken: string }>('/auth/change-password', {
+    method: 'POST',
+    body: { currentPassword: data.currentPassword, newPassword: data.newPassword },
+  });
+  await setToken(res.data.accessToken);
+  return { success: true, message: res.message ?? 'Kata sandi berhasil diperbarui.' };
 }
 
-/**
- * Service to fetch user security & privacy preferences
- */
 export async function fetchSecurityPreferences(): Promise<SecurityPreferences> {
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  return { ...INITIAL_SECURITY_PREFERENCES };
+  const { data } = await api<{ isPrivateProfile: boolean }>('/profile/settings');
+  return { isPrivateProfile: data.isPrivateProfile };
 }
 
-/**
- * Service to update user security & privacy preferences
- */
 export async function updateSecurityPreferences(
   prefs: Partial<SecurityPreferences>
 ): Promise<{ success: boolean; data: SecurityPreferences }> {
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  return {
-    success: true,
-    data: {
-      ...INITIAL_SECURITY_PREFERENCES,
-      ...prefs,
-    },
-  };
+  const { data } = await api<{ isPrivateProfile: boolean }>('/profile/settings', {
+    method: 'PATCH',
+    body: { isPrivateProfile: prefs.isPrivateProfile },
+  });
+  return { success: true, data: { isPrivateProfile: data.isPrivateProfile } };
 }
-

@@ -1,45 +1,24 @@
+import { api } from './api';
 import { FaqItem, SupportInfo, IssueReportData } from '@/types/help';
-import { INITIAL_FAQS, SUPPORT_INFO } from '@/constants/help-data';
 
-/**
- * Service to fetch FAQ list
- */
+// FAQ & info kontak bersifat publik; laporan kendala wajib login.
+
 export async function fetchFaqs(): Promise<FaqItem[]> {
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  return [...INITIAL_FAQS];
+  return (await api<FaqItem[]>('/help/faqs', { noAuth: true })).data;
 }
 
-/**
- * Service to search FAQs by keyword
- */
 export async function searchFaqs(query: string): Promise<FaqItem[]> {
-  const q = query.trim().toLowerCase();
-  if (!q) return [...INITIAL_FAQS];
-
-  return INITIAL_FAQS.filter(
-    (item) =>
-      item.question.toLowerCase().includes(q) ||
-      item.answer.toLowerCase().includes(q)
-  );
+  const q = query.trim();
+  return (await api<FaqItem[]>(`/help/faqs?q=${encodeURIComponent(q)}`, { noAuth: true })).data;
 }
 
-/**
- * Service to fetch support contact details
- */
 export async function fetchSupportInfo(): Promise<SupportInfo> {
-  return { ...SUPPORT_INFO };
+  return (await api<SupportInfo>('/help/support', { noAuth: true })).data;
 }
 
-/**
- * Service to submit a technical issue report
- */
 export async function submitIssueReport(
   data: IssueReportData
 ): Promise<{ success: boolean; message: string }> {
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  return {
-    success: true,
-    message: 'Laporan kendala teknis Anda telah terkirim ke tim pengembang.',
-  };
+  const res = await api('/help/reports', { method: 'POST', body: data });
+  return { success: true, message: res.message ?? 'Laporan kendala teknis Anda telah terkirim ke tim pengembang.' };
 }
-

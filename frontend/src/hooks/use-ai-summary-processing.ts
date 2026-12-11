@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { router } from 'expo-router';
+import { ApiError } from '@/services/api';
+import { AI_SUMMARY_ERRORS } from '@/constants/ai-summary-data';
 import { useAiSummaryContext } from '@/context/ai-summary-context';
 import { AI_PROCESSING_STEPS } from '@/constants/ai-summary-data';
 import { AiSummaryItem, ProcessingStepStatus } from '@/types/ai-summary';
@@ -48,9 +51,17 @@ export function useAiSummaryProcessing() {
           setPendingPayload(null);
           router.replace('/(app)/(tabs)/ai-summary/result');
         }
-      } catch {
+      } catch (err) {
         if (!cancelledRef.current && active) {
           router.replace('/(app)/(tabs)/ai-summary');
+          if (err instanceof ApiError && err.code === 'AI_QUOTA_EXCEEDED') {
+            Alert.alert('Kuota Harian Habis', err.message, [
+              { text: 'Nanti', style: 'cancel' },
+              { text: 'Upgrade', onPress: () => router.push('/(app)/upgrade') },
+            ]);
+          } else {
+            Alert.alert('Ringkasan Gagal', err instanceof ApiError ? err.message : AI_SUMMARY_ERRORS.genericFailure);
+          }
         }
       }
     }

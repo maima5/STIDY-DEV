@@ -3,8 +3,8 @@ import { env } from './config/env';
 
 export const pool = new Pool({
   connectionString: env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }, // Supabase pooler memakai SSL
-  max: 10,
+  ssl: env.DATABASE_SSL ? { rejectUnauthorized: false } : false, // Supabase pooler memakai SSL
+  max: env.DATABASE_POOL_MAX,
 });
 
 export const query = <T extends QueryResultRow = any>(text: string, params?: unknown[]) =>

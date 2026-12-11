@@ -1,131 +1,83 @@
-import { AiSummaryItem, AiSummaryKeyPoint, GenerateSummaryPayload } from '@/types/ai-summary';
-import { INITIAL_SUMMARY_HISTORY } from '@/constants/ai-summary-data';
-import {
-  calculateCompressionPercent,
-  countWords,
-  extractKeywordTags,
-  extractSummaryTitle,
-} from '@/utils/text-helpers';
+import { api, appendFile } from './api';
+import { AiSummaryItem, GenerateSummaryPayload } from '@/types/ai-summary';
 
-/**
- * Fetch saved AI summary history from backend.
- */
-export async function fetchSummaryHistory(): Promise<AiSummaryItem[]> {
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  return [...INITIAL_SUMMARY_HISTORY];
-}
+// Backend: /api/summaries (Gemini, atau peringkas bawaan bila server tidak punya GEMINI_API_KEY).
+// Hasil baru belum masuk riwayat sampai disimpan (saveSummary).
 
-function buildKeyPoint(sentence: string, index: number): AiSummaryKeyPoint {
-  const cleaned = sentence.trim().replace(/\.$/, '');
-  const words = cleaned.split(/\s+/);
-  if (words.length >= 4) {
-    const keyword = words.slice(0, 2).join(' ');
-    const description = words.slice(2).join(' ') + '.';
-    return { keyword, description };
-  }
-  return {
-    keyword: `Poin ${index + 1}`,
-    description: `${cleaned}.`,
-  };
-}
+type SummaryDto = Omit<AiSummaryItem, 'createdAt'> & { createdAt: string; saved: boolean; provider: string };
 
-/**
- * Generate an AI summary from text input or an uploaded document file.
- * Prepared for backend AI endpoint integration.
- */
-export async function generateAiSummary(
-  payload: GenerateSummaryPayload
-): Promise<AiSummaryItem> {
-  await new Promise((resolve) => setTimeout(resolve, 1600));
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const pad = (n: number) => String(n).padStart(2, '0');
 
-  if (payload.mode === 'file' && payload.file) {
-    const title = extractSummaryTitle(undefined, payload.file.name);
-    const summaryParagraph = `Dokumen "${payload.file.name}" membahas konsep inti dan definisi utama secara terstruktur. Materi ini menekankan keterkaitan antara teori dasar dan penerapannya dalam studi kasus.`;
-    const keyPoints: AiSummaryKeyPoint[] = [
-      {
-        keyword: 'Konsep Inti',
-        description: `merangkum gagasan pokok dari dokumen ${payload.file.name}.`,
-      },
-      {
-        keyword: 'Struktur Materi',
-        description: 'menyusun poin definisi dan hubungan antar konsep secara ringkas.',
-      },
-      {
-        keyword: 'Penerapan',
-        description: 'menyoroti bagian contoh dan kesimpulan untuk bahan latihan.',
-      },
-    ];
-    const summaryPoints = keyPoints.map((kp) => `${kp.keyword} ${kp.description}`);
-    const originalWordCount = 450;
-    const summaryWordCount = countWords(summaryParagraph + ' ' + summaryPoints.join(' '));
-
-    return {
-      id: `sum_${Date.now()}`,
-      title,
-      sourceType: 'file',
-      sourceLabel: payload.file.name,
-      summaryParagraph,
-      keyPoints,
-      summaryPoints,
-      tags: extractKeywordTags(title, ['Dokumen', 'Materi Belajar', 'Ringkasan']),
-      insight: `Fokuskan ulang bacaan pada bagian konsep inti dan contoh penerapan di "${payload.file.name}" untuk persiapan evaluasi.`,
-      originalWordCount,
-      summaryWordCount,
-      compressionPercent: calculateCompressionPercent(originalWordCount, summaryWordCount),
-      createdAt: 'Baru saja',
-    };
-  }
-
-  const rawText = (payload.text || '').trim();
-  const originalWordCount = countWords(rawText);
-  const sentences = rawText
-    .split(/[.!?\n]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-
-  const summaryParagraph =
-    sentences.length >= 2
-      ? `${sentences.slice(0, 2).join('. ')}.`
-      : rawText.length > 0
-      ? rawText
-      : 'Ringkasan materi berhasil disusun oleh S-Tidy AI.';
-
-  const keyPoints: AiSummaryKeyPoint[] =
-    sentences.length >= 2
-      ? sentences.slice(0, 3).map((s, idx) => buildKeyPoint(s, idx))
-      : [
-          {
-            keyword: 'Gagasan Utama',
-            description: `${rawText.replace(/\.$/, '')}.`,
-          },
-          {
-            keyword: 'Ringkas & Padat',
-            description: 'poin kunci materi disusun agar mudah diulang kembali.',
-          },
-        ];
-
-  const summaryPoints = keyPoints.map((kp) =>
-    kp.keyword ? `${kp.keyword} ${kp.description}` : kp.description
+/** "Hari ini, 09.42" / "Kemarin, 20.15" / "12 Mei, 14.08" */
+export function formatSummaryDate(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const time = `${pad(d.getHours())}.${pad(d.getMinutes())}`;
+  const dayDiff = Math.round(
+    (new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+      - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 86_400_000,
   );
-  const summaryWordCount = countWords(summaryParagraph);
-  const tags = extractKeywordTags(rawText, ['Materi', 'Poin Penting', 'Ringkasan']);
+  if (dayDiff === 0) return `Hari ini, ${time}`;
+  if (dayDiff === 1) return `Kemarin, ${time}`;
+  const year = d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : '';
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year}, ${time}`;
+}
 
-  return {
-    id: `sum_${Date.now()}`,
-    title: extractSummaryTitle(rawText),
-    sourceType: 'text',
-    sourceLabel: 'Teks Materi',
-    summaryParagraph,
-    keyPoints,
-    summaryPoints,
-    tags,
-    insight:
-      tags.length >= 2
-        ? `Fokuskan belajar pada hubungan antara ${tags[0]} dan ${tags[1]} karena keduanya menjadi inti pemahaman materi ini.`
-        : 'Ulangi poin-poin penting di atas dalam sesi belajar singkat untuk memperkuat daya ingat.',
-    originalWordCount,
-    summaryWordCount,
-    compressionPercent: calculateCompressionPercent(originalWordCount, summaryWordCount),
-    createdAt: 'Baru saja',
-  };
+const toItem = ({ saved: _saved, provider: _provider, ...d }: SummaryDto): AiSummaryItem => ({
+  ...d,
+  createdAt: formatSummaryDate(d.createdAt),
+});
+
+const FILE_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  txt: 'text/plain',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+
+/** Riwayat ringkasan yang disimpan. */
+export async function fetchSummaryHistory(): Promise<AiSummaryItem[]> {
+  return (await api<SummaryDto[]>('/summaries')).data.map(toItem);
+}
+
+/** Buat ringkasan dari teks atau dokumen (PDF, DOCX, TXT). */
+export async function generateAiSummary(payload: GenerateSummaryPayload): Promise<AiSummaryItem> {
+  if (payload.mode === 'file' && payload.file) {
+    const { file } = payload;
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const form = new FormData();
+    form.append('mode', 'file');
+    await appendFile(form, 'file', {
+      uri: file.uri,
+      name: file.name,
+      type: file.mimeType || FILE_TYPES[ext] || 'application/octet-stream',
+    });
+    return toItem((await api<SummaryDto>('/summaries', { method: 'POST', body: form })).data);
+  }
+  const res = await api<SummaryDto>('/summaries', { method: 'POST', body: { mode: 'text', text: payload.text ?? '' } });
+  return toItem(res.data);
+}
+
+export interface SummaryQuota {
+  premium: boolean;
+  used: number;
+  /** null untuk akun premium (tanpa batas) */
+  limit: number | null;
+  remaining: number | null;
+  /** Waktu kuota direset (00.00 WIB berikutnya), ISO */
+  resetAt: string;
+}
+
+/** Kuota ringkasan AI hari ini (akun gratis: 1x per hari, reset 00.00 WIB). */
+export async function getSummaryQuota(): Promise<SummaryQuota> {
+  return (await api<SummaryQuota>('/summaries/quota')).data;
+}
+
+export async function saveSummary(id: string): Promise<void> {
+  await api(`/summaries/${id}`, { method: 'PATCH', body: { saved: true } });
+}
+
+export async function deleteSummary(id: string): Promise<void> {
+  await api(`/summaries/${id}`, { method: 'DELETE' });
 }

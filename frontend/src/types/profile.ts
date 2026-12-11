@@ -5,6 +5,8 @@ export interface UserProfile {
   email: string;
   avatarLetter: string;
   avatarUri?: string | null;
+  /** Email baru yang menunggu dikonfirmasi lewat tautan di email tersebut */
+  pendingEmail?: string | null;
 }
 
 export interface ProfileStats {

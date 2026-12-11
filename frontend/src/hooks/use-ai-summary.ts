@@ -1,6 +1,7 @@
-import { useState, useMemo } from 'react';
+import { useCallback, useState, useMemo } from 'react';
 import { Alert } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { getSummaryQuota, SummaryQuota } from '@/services/ai-summary';
 import { useAiSummaryContext } from '@/context/ai-summary-context';
 import { AiSummaryItem, SelectedDocumentFile, SummaryInputMode } from '@/types/ai-summary';
 import { pickSummaryDocument } from '@/utils/file-picker';
@@ -23,6 +24,31 @@ export function useAiSummary() {
   const [isHistoryVisible, setIsHistoryVisible] = useState(false);
 
   const wordCount = useMemo(() => countWords(textContent), [textContent]);
+
+  // Kuota dimuat ulang setiap layar dibuka (setelah meringkas atau kembali dari halaman upgrade)
+  const [quota, setQuota] = useState<SummaryQuota | null>(null);
+  useFocusEffect(useCallback(() => {
+    getSummaryQuota().then(setQuota).catch(() => setQuota(null));
+  }, []));
+  const quotaExhausted = !!quota && !quota.premium && quota.remaining === 0;
+  const quotaNote = !quota
+    ? undefined
+    : quota.premium
+      ? 'S-Tidy Plus aktif · ringkasan tanpa batas'
+      : quotaExhausted
+        ? 'Kuota gratis hari ini habis · reset pukul 00.00 WIB'
+        : `Sisa ${quota.remaining} ringkasan gratis hari ini`;
+
+  const promptUpgrade = () => {
+    Alert.alert(
+      'Kuota Harian Habis',
+      'Ringkasan AI gratis hanya 1x per hari dan direset pukul 00.00 WIB. Upgrade ke S-Tidy Plus untuk meringkas lagi sekarang.',
+      [
+        { text: 'Nanti', style: 'cancel' },
+        { text: 'Upgrade', onPress: () => router.push('/(app)/upgrade') },
+      ]
+    );
+  };
 
   const handleModeChange = (mode: SummaryInputMode) => {
     setInputMode(mode);
@@ -49,11 +75,7 @@ export function useAiSummary() {
   };
 
   const handleUpgradePress = () => {
-    Alert.alert(
-      'S-Tidy Plus AI',
-      'Tingkatkan ke S-Tidy Plus untuk ringkasan dokumen panjang tanpa batas, kuis otomatis, dan ekspor catatan ke PDF.',
-      [{ text: 'Mengerti', style: 'default' }]
-    );
+    router.push('/(app)/upgrade');
   };
 
   const handlePickFile = async () => {
@@ -82,6 +104,11 @@ export function useAiSummary() {
   };
 
   const handleSummarize = () => {
+    // kuota habis: langsung tawarkan upgrade tanpa melewati layar proses (backend tetap memeriksa ulang)
+    if (quotaExhausted) {
+      promptUpgrade();
+      return;
+    }
     const error =
       inputMode === 'text'
         ? validateSummaryText(textContent)
@@ -122,6 +149,8 @@ export function useAiSummary() {
     handleBack,
     handleBackToDashboard,
     handleUpgradePress,
+    quotaNote,
+    isPremium: !!quota?.premium,
     handlePickFile,
     handleClearFile,
     handleSummarize,

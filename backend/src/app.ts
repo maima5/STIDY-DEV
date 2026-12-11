@@ -3,7 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
-import { env } from './config/env';
+import { env, isTest } from './config/env';
 import api from './routes';
 import { AppError } from './utils/errors';
 import { errorHandler, notFound } from './middleware/errorHandler';
@@ -27,6 +27,7 @@ app.use('/api/auth', rateLimit({
   limit: 50,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => isTest,
   handler: (_req, _res, next) => next(new AppError(429, 'TOO_MANY_REQUESTS', 'Terlalu banyak percobaan, coba lagi nanti')),
 }));
 

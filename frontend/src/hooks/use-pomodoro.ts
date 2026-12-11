@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { FocusFinish, FocusPhase, FocusSettings } from '@/types/focus';
+import { recordFocusSession } from '@/services/sessions';
 
 export const DEFAULT_FOCUS_SETTINGS: FocusSettings = { focusMinutes: 25, breakMinutes: 10, sessions: 4 };
 
@@ -30,6 +31,13 @@ export function usePomodoro(initial: FocusSettings = DEFAULT_FOCUS_SETTINGS) {
     }, 250);
     return () => clearInterval(id);
   }, [running]);
+
+  // Fase fokus selesai -> catat sesi (sumber statistik profil). Gagal mencatat tidak mengganggu timer.
+  useEffect(() => {
+    if (!finished || phase !== 'focus') return;
+    recordFocusSession({ focusMinutes: settings.focusMinutes, endedAt: new Date(endsAt.current || Date.now()).toISOString() })
+      .catch((err) => console.warn('Gagal mencatat sesi fokus:', err));
+  }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = (seconds: number) => {
     endsAt.current = Date.now() + seconds * 1000;
