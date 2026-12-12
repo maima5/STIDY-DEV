@@ -150,3 +150,12 @@ export function useProfileContext() {
   }
   return context;
 }
+
+/** Nama & inisial user yang sedang login (aman dipakai di luar ProfileProvider). */
+export function useCurrentUser() {
+  const ctx = useContext(ProfileContext);
+  const name = ctx?.profile?.name?.trim() || 'Pengguna';
+  const parts = name.split(/\s+/);
+  const initials = ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? parts[0]?.[1] ?? '')).toUpperCase();
+  return { name, firstName: parts[0], initials, role: ctx?.profile?.role || 'Pelajar', avatarUri: ctx?.profile?.avatarUri ?? null };
+}

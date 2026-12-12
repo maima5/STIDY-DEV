@@ -5,9 +5,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { Href, router, usePathname } from 'expo-router';
 import { Colors } from '@/constants/auth-theme';
-import { MOCK_USER } from '@/constants/mock-user';
 import { useDrawer } from '@/context/drawer-context';
-import { useProfileContext } from '@/context/profile-context';
+import { useCurrentUser } from '@/context/profile-context';
 import { logout } from '@/services/auth';
 
 const W = Math.min(Dimensions.get('window').width * 0.82, 320);
@@ -27,20 +26,10 @@ export default function AppDrawer() {
   const x = useRef(new Animated.Value(-W)).current;
   const [mounted, setMounted] = useState(false);
 
-  // Read profile state from global context, fallback to MOCK_USER
-  let profileName = MOCK_USER.name;
-  let profileRole = MOCK_USER.role;
-  let profileAvatarUri: string | null = null;
-  try {
-    const profileCtx = useProfileContext();
-    if (profileCtx?.profile?.name) {
-      profileName = profileCtx.profile.name;
-      profileRole = profileCtx.profile.role;
-      profileAvatarUri = profileCtx.profile.avatarUri || null;
-    }
-  } catch {
-    // Graceful fallback if context isn't mounted yet
-  }
+  const currentUser = useCurrentUser();
+  const profileName = currentUser.name;
+  const profileRole = currentUser.role;
+  const profileAvatarUri = currentUser.avatarUri || null;
 
   const isProfileActive = pathname === '/profile' || pathname.endsWith('/profile');
 

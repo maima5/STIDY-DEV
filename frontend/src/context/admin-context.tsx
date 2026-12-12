@@ -5,6 +5,7 @@ import { ApiError } from '@/services/api';
 import {
   getAdminProfile, getAdminStats, getAdminSummary, getAuditLogs, getNotifications, getUsers,
   markAllNotificationsRead, markNotificationRead, setUserStatus, updateAdminProfile,
+  updateAdminAvatar,
 } from '@/services/admin';
 import type {
   AdminNotification, AdminProfile, AdminStats, AdminSummary, AdminUser, AuditLog,
@@ -56,6 +57,7 @@ type Ctx = {
   loaded: boolean;
   refreshing: boolean;
   init: () => void;
+  saveAvatar: (avatarUri: string | null) => Promise<boolean>;
   refresh: () => void;
 
   // preferensi
@@ -339,6 +341,18 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   }, [handleError]);
 
   // ── profil ──
+  const saveAvatar = useCallback(async (avatarUri: string | null) => {
+    try {
+      const uri = await updateAdminAvatar(avatarUri);
+      setProfile((p) => (p ? { ...p, avatarUri: uri } : p));
+      showToast({ kind: 'success', message: avatarUri ? 'Foto profil diperbarui' : 'Foto profil dihapus' });
+      return true;
+    } catch (err) {
+      handleError(err);
+      return false;
+    }
+  }, [handleError, showToast]);
+
   const saveProfileName = useCallback(async (name: string) => {
     try {
       const p = await updateAdminProfile({ name });
@@ -356,7 +370,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
     profile, stats, summary, users, logs, notifications, unreadCount, loaded, refreshing, init, refresh,
     notifEnabled, setNotifEnabled, userFilter, setUserFilter, userSort, setUserSort,
     requestDeactivate, requestActivate, changeUserStatus, showStatusToast, markNotifRead, markAllRead,
-    saveProfileName, handleError,
+    saveProfileName, saveAvatar, handleError,
     sheet, sheetLocked, openSheet, closeSheet, setSheetLocked: lockSheet,
     dialog, openDialog, closeDialog,
     toast, showToast, hideToast,

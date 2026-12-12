@@ -9,7 +9,7 @@ import DateField from '@/components/ui/DateField';
 import GradientButton from '@/components/ui/GradientButton';
 import Select from '@/components/ui/Select';
 import { Colors, Radius } from '@/constants/auth-theme';
-import { MOCK_USER } from '@/constants/mock-user';
+import { useCurrentUser } from '@/context/profile-context';
 import { Course, CourseInput } from '@/types/schedule';
 
 type Props = {
@@ -29,6 +29,7 @@ const COPY = {
 };
 
 export default function CourseForm({ mode, initial, onSubmit, onCancel }: Props) {
+  const currentUser = useCurrentUser();
   const copy = COPY[mode];
   const keySeq = useRef(0);
   const nextKey = () => `row-${keySeq.current++}`;
@@ -73,7 +74,7 @@ export default function CourseForm({ mode, initial, onSubmit, onCancel }: Props)
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <AppHeader initials={MOCK_USER.initials} />
+      <AppHeader initials={currentUser.initials} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScreenBackground />
         <ScrollView

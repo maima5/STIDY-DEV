@@ -23,18 +23,19 @@ import { ApiError } from '@/services/api';
 import { formatTimeLeft } from '@/utils/time';
 import { downloadExamPdf } from '@/utils/pdf-export';
 import { Colors, Radius } from '@/constants/auth-theme';
-import { MOCK_USER } from '@/constants/mock-user';
+import { useCurrentUser } from '@/context/profile-context';
 import { Exam } from '@/types/countdown';
 
 // ---------- Sub-komponen: Detail Hitung Mundur ----------
 
 function CountdownDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
+  const currentUser = useCurrentUser();
   const deadline = new Date(exam.date);
   const parts = useCountdown(deadline);
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <AppHeader initials={MOCK_USER.initials} />
+      <AppHeader initials={currentUser.initials} />
 
       {/* Breadcrumb */}
       <View style={styles.breadcrumb}>
@@ -70,6 +71,7 @@ function CountdownDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
 // ---------- Komponen Utama: Daftar Ujian & Countdown ----------
 
 export default function CountdownScreen() {
+  const currentUser = useCurrentUser();
   const [exams, setExams] = useState<Exam[]>([]);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -156,7 +158,7 @@ export default function CountdownScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <AppHeader initials={MOCK_USER.initials} />
+      <AppHeader initials={currentUser.initials} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* Breadcrumb */}

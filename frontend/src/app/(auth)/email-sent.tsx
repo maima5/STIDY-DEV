@@ -11,7 +11,7 @@ import { requestPasswordReset } from '@/services/auth';
 export default function EmailSentScreen() {
   const { email = '' } = useLocalSearchParams<{ email: string }>();
   const [resent, setResent] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 

@@ -1,16 +1,48 @@
 // Jadwal Belajar: mata kuliah (courses) -> materi (course_materials) -> lampiran (material_attachments).
 // Semua response memakai bentuk `Course` yang sama dengan frontend (camelCase, tanggal "YYYY-MM-DD"),
 // dan setiap mutasi mengembalikan course lengkap terbaru supaya client cukup mengganti satu item.
+import crypto from 'crypto';
 import { Router } from 'express';
+import multer from 'multer';
 import { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { pool, query, withTx } from '../../db';
 import { requireAuth } from '../../middleware/auth';
+import { env } from '../../config/env';
 import { validate } from '../../middleware/validate';
 import { AppError } from '../../utils/errors';
 import { ok, created } from '../../utils/response';
+import { idRule, uuidParam } from '../../utils/schemas';
 
 const router = Router();
+
+// ---------- lampiran file ----------
+const formatSize = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
+export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: ATTACHMENT_MAX_BYTES, files: 1 } });
+
+/** Tanda tangan HMAC agar file bisa dibuka lewat URL biasa (tanpa header Authorization). */
+const signAttachment = (id: string) =>
+  crypto.createHmac('sha256', env.JWT_ACCESS_SECRET).update(`attachment:${id}`).digest('hex').slice(0, 32);
+
+/** Router publik: GET /api/files/attachments/:id?sig=... */
+export const attachmentFileRouter = Router();
+attachmentFileRouter.get('/attachments/:id', async (req, res) => {
+  const id = uuidParam(req.params.id);
+  const sig = String(req.query.sig ?? '');
+  const expected = signAttachment(id);
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+    throw new AppError(403, 'INVALID_SIGNATURE', 'Tautan file tidak valid');
+  }
+  const r = await query('select name, mime_type, data from material_attachments where id = $1 and data is not null', [id]);
+  if (!r.rowCount) throw new AppError(404, 'ATTACHMENT_NOT_FOUND', 'File tidak ditemukan');
+  const f = r.rows[0];
+  res.setHeader('Content-Type', f.mime_type || 'application/octet-stream');
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`);
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.send(f.data);
+});
+
 router.use(requireAuth);
 
 // ---------- schemas ----------
@@ -22,7 +54,7 @@ const courseSchema = z.object({
   name: z.string().trim().min(1, 'Nama mata kuliah wajib diisi').max(100),
   examDate: isoDate,
   hoursPerDay: z.coerce.number().int().min(1).max(24),
-  materials: z.array(z.object({ id: z.string().uuid().optional(), title })).min(1, 'Minimal satu materi').max(200),
+  materials: z.array(z.object({ id: idRule.optional(), title })).min(1, 'Minimal satu materi').max(200),
 });
 
 const materialCreateSchema = z.object({ title });
@@ -42,7 +74,7 @@ const attachmentSchema = z.object({
   url: z.string().url().optional(),
 });
 
-const uuid = (v: unknown) => z.string().uuid('ID tidak valid').parse(v);
+const uuid = uuidParam;
 
 // ---------- query helpers ----------
 type Db = Pool | PoolClient;
@@ -66,7 +98,8 @@ const COURSE_JSON = `
         'note', m.note,
         'summary', m.summary,
         'attachments', coalesce((
-          select json_agg(json_build_object('id', a.id, 'name', a.name, 'description', a.description, 'url', a.url)
+          select json_agg(json_build_object('id', a.id, 'name', a.name, 'description', a.description, 'url', a.url,
+            'hasFile', a.data is not null, 'mimeType', a.mime_type, 'sizeBytes', a.size_bytes)
                           order by a.created_at)
           from material_attachments a where a.material_id = m.id
         ), '[]'::json)
@@ -75,10 +108,22 @@ const COURSE_JSON = `
     ), '[]'::json)
   )) as course`;
 
+type AttachmentRow = { id: string; url: string | null; hasFile?: boolean };
+/** File yang diunggah mendapat url relatif terhadap /api (client menambahkan BASE_URL). */
+function withFileUrls<T extends { materials?: { attachments?: AttachmentRow[] }[] }>(course: T): T {
+  for (const m of course.materials ?? []) {
+    for (const a of m.attachments ?? []) {
+      if (a.hasFile) a.url = `/files/attachments/${a.id}?sig=${signAttachment(a.id)}`;
+      delete a.hasFile;
+    }
+  }
+  return course;
+}
+
 async function fetchCourse(c: Db, courseId: string, userId: string) {
   const r = await c.query(`select ${COURSE_JSON} from courses c where c.id = $1 and c.user_id = $2`, [courseId, userId]);
   if (!r.rowCount) throw new AppError(404, 'COURSE_NOT_FOUND', 'Mata kuliah tidak ditemukan');
-  return r.rows[0].course;
+  return withFileUrls(r.rows[0].course);
 }
 
 /** Pastikan course milik user (dan materi milik course bila diberikan). */
@@ -100,7 +145,7 @@ router.get('/', async (req, res) => {
   const r = await query(
     `select ${COURSE_JSON} from courses c where c.user_id = $1 order by c.exam_date asc, c.created_at asc`,
     [req.user!.id]);
-  ok(res, r.rows.map((row) => row.course), undefined, { total: r.rowCount });
+  ok(res, r.rows.map((row) => withFileUrls(row.course)), undefined, { total: r.rowCount });
 });
 
 router.post('/', validate(courseSchema), async (req, res) => {
@@ -208,14 +253,23 @@ router.delete('/:id/materials/:materialId', async (req, res) => {
 });
 
 // ---------- attachments (metadata; unggah file belum tersedia) ----------
-router.post('/:id/materials/:materialId/attachments', validate(attachmentSchema), async (req, res) => {
+// JSON {name, description, url} untuk tautan, atau multipart/form-data field "file" (+ name/description opsional)
+router.post('/:id/materials/:materialId/attachments', upload.single('file'), async (req, res) => {
   const courseId = uuid(req.params.id);
   const materialId = uuid(req.params.materialId);
   const userId = req.user!.id;
-  const { name, description, url } = req.body as z.infer<typeof attachmentSchema>;
+  const file = req.file;
+  const body = attachmentSchema.parse({
+    ...req.body,
+    name: req.body?.name || file?.originalname,
+    description: req.body?.description || (file ? formatSize(file.size) : undefined),
+  });
   await assertOwned(db, userId, courseId, materialId);
-  await query('insert into material_attachments (material_id, name, description, url) values ($1, $2, $3, $4)',
-    [materialId, name, description, url ?? null]);
+  await query(
+    `insert into material_attachments (material_id, name, description, url, mime_type, size_bytes, data)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
+    [materialId, body.name, body.description, file ? null : body.url ?? null,
+      file?.mimetype ?? null, file?.size ?? null, file?.buffer ?? null]);
   created(res, await fetchCourse(db, courseId, userId), 'Lampiran ditambahkan');
 });
 

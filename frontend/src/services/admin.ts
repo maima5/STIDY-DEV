@@ -1,3 +1,4 @@
+import { fetchUserProfile, updateUserAvatar } from './profile';
 // Service Panel Admin (spesifikasi bagian 11).
 // Memakai endpoint backend /api/admin (lihat backend/src/modules/admin/admin.routes.ts).
 // Ubah USE_MOCK menjadi true untuk mencoba tampilan dengan data mock tanpa backend.
@@ -193,17 +194,26 @@ export async function markNotificationRead(id: string): Promise<void> {
 /** GET /api/auth/me (profil admin yang sedang login) */
 export async function getAdminProfile(): Promise<AdminProfile> {
   if (!USE_MOCK) {
-    const me = (await api<{ id: string; name: string; email: string }>('/auth/me')).data;
-    return { ...me, initials: me.name.slice(0, 2).toUpperCase() };
+    const [me, prof] = await Promise.all([
+      api<{ id: string; name: string; email: string }>('/auth/me').then((r) => r.data),
+      fetchUserProfile().catch(() => null),
+    ]);
+    return { ...me, initials: me.name.slice(0, 2).toUpperCase(), avatarUri: prof?.profile.avatarUri ?? null };
   }
   return mock(() => db.profile);
+}
+
+/** PUT/DELETE /api/profile/avatar — foto profil admin memakai endpoint yang sama dengan pengguna. */
+export async function updateAdminAvatar(avatarUri: string | null): Promise<string | null> {
+  return (await updateUserAvatar(avatarUri)).avatarUri ?? null;
 }
 
 /** PATCH /api/auth/me  body { name } */
 export async function updateAdminProfile(data: { name: string }): Promise<AdminProfile> {
   if (!USE_MOCK) {
     const me = (await api<{ id: string; name: string; email: string }>('/auth/me', { method: 'PATCH', body: data })).data;
-    return { ...me, initials: me.name.slice(0, 2).toUpperCase() };
+    const prof = await fetchUserProfile().catch(() => null);
+    return { ...me, initials: me.name.slice(0, 2).toUpperCase(), avatarUri: prof?.profile.avatarUri ?? null };
   }
   return mock(() => {
     db.profile.name = data.name.trim();

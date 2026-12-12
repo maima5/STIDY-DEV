@@ -6,12 +6,14 @@ const SecureStore =
     ? require('expo-secure-store')
     : null;
 
-// Android emulator uses 10.0.2.2 to reach the host machine's localhost.
-// iOS simulator and web can use localhost directly.
+// EXPO_PUBLIC_API_URL (di frontend/.env) dipakai bila diisi, mis. untuk HP fisik lewat Expo Go:
+//   EXPO_PUBLIC_API_URL=http://192.168.1.10:4000/api   (IP laptop di jaringan Wi-Fi yang sama)
+// Tanpa itu: emulator Android memakai 10.0.2.2 untuk menjangkau localhost laptop; iOS simulator & web memakai localhost.
 export const BASE_URL =
-  Platform.OS === 'android'
+  process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '') ||
+  (Platform.OS === 'android'
     ? 'http://10.0.2.2:4000/api'
-    : 'http://localhost:4000/api';
+    : 'http://localhost:4000/api');
 
 /** URL lengkap untuk path relatif dari backend (mis. avatarPath "/profile/avatar/<id>?v=..."). */
 export const apiUrl = (path: string | null | undefined) => (path ? `${BASE_URL}${path}` : null);
@@ -126,6 +128,9 @@ export async function api<T = unknown>(
     }
 
     const res = await fetch(`${BASE_URL}${path}`, {
+      // Web: FE (:8081) dan API (:4000) beda origin; tanpa 'include' browser mengabaikan cookie refresh_token
+      // dari login, sehingga refresh selalu gagal dan logout tidak bisa mencabut sesi di server.
+      credentials: 'include',
       ...init,
       headers,
       body: body == null ? undefined : isForm ? (body as FormData) : JSON.stringify(body),

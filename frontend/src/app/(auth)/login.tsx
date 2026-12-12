@@ -2,16 +2,18 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import AuthScreen from '@/components/auth/AuthScreen';
 import TextField from '@/components/ui/TextField';
 import PrimaryButton from '@/components/ui/PrimaryButton';
 import Checkbox from '@/components/ui/Checkbox';
 import { Colors, Radius } from '@/constants/auth-theme';
 import { isValidEmail } from '@/utils/validators';
-import { login, getMe, ApiError } from '@/services/auth';
+import { login, logout, getMe, ApiError } from '@/services/auth';
 
 export default function LoginScreen() {
+  const { admin } = useLocalSearchParams<{ admin?: string }>();
+  const isAdmin = admin === '1';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
@@ -32,6 +34,11 @@ export default function LoginScreen() {
       await login(email.trim(), password);
       // admin diarahkan ke panel admin, selain itu ke dashboard utama
       const me = await getMe().catch(() => null);
+      if (isAdmin && me?.role !== 'admin') {
+        await logout();
+        setErrors((e) => ({ ...e, general: 'Akun ini bukan akun admin.' }));
+        return;
+      }
       router.replace(me?.role === 'admin' ? '/admin' : '/home');
     } catch (err) {
       if (err instanceof ApiError) {
@@ -48,12 +55,14 @@ export default function LoginScreen() {
     <AuthScreen ring="left" footer="Fokus lebih baik.  •  Belajar lebih teratur.">
       <View style={styles.hero}>
         <LinearGradient colors={[Colors.primaryLight, Colors.primaryDark]} style={styles.heroIcon}>
-          <Feather name="lock" size={24} color="#fff" />
+          <Feather name={isAdmin ? 'shield' : 'lock'} size={24} color="#fff" />
         </LinearGradient>
-        <Text style={styles.eyebrow}>RUANG BELAJARMU</Text>
-        <Text style={styles.title}>Selamat datang kembali</Text>
+        <Text style={styles.eyebrow}>{isAdmin ? 'PANEL ADMIN' : 'RUANG BELAJARMU'}</Text>
+        <Text style={styles.title}>{isAdmin ? 'Masuk sebagai Admin' : 'Selamat datang kembali'}</Text>
         <Text style={styles.subtitle}>
-          Masuk untuk melanjutkan sesi fokus dan melihat progres belajarmu.
+          {isAdmin
+            ? 'Masuk dengan akun admin untuk mengelola pengguna dan aktivitas.'
+            : 'Masuk untuk melanjutkan sesi fokus dan melihat progres belajarmu.'}
         </Text>
       </View>
 
@@ -93,10 +102,28 @@ export default function LoginScreen() {
 
         <View style={styles.bottom}>
           <Text style={styles.muted}>Belum punya akun? </Text>
-          <Pressable onPress={() => router.push('/register' as any)}>
-            <Text style={styles.link}>Buat akun</Text>
+          <Pressable onPress={() => router.push((isAdmin ? '/register?admin=1' : '/register') as any)}>
+            <Text style={styles.link}>{isAdmin ? 'Daftar admin' : 'Buat akun'}</Text>
           </Pressable>
         </View>
+      </View>
+
+      <View style={styles.adminLinks}>
+        {isAdmin ? (
+          <Pressable onPress={() => router.replace('/login')}>
+            <Text style={styles.adminLink}>← Kembali ke login pengguna</Text>
+          </Pressable>
+        ) : (
+          <>
+            <Pressable onPress={() => router.push('/login?admin=1' as any)}>
+              <Text style={styles.adminLink}>Login admin</Text>
+            </Pressable>
+            <Text style={styles.adminDot}>•</Text>
+            <Pressable onPress={() => router.push('/register?admin=1' as any)}>
+              <Text style={styles.adminLink}>Daftar admin</Text>
+            </Pressable>
+          </>
+        )}
       </View>
     </AuthScreen>
   );
@@ -120,5 +147,8 @@ const styles = StyleSheet.create({
   link: { fontSize: 12.5, fontWeight: '700', color: Colors.primary },
   bottom: { flexDirection: 'row', justifyContent: 'center', marginTop: 16 },
   muted: { fontSize: 12.5, color: Colors.muted },
+  adminLinks: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 20 },
+  adminLink: { fontSize: 11, color: Colors.muted, textDecorationLine: 'underline' },
+  adminDot: { fontSize: 11, color: Colors.muted },
   errorText: { fontSize: 13, color: '#E53E3E', textAlign: 'center', marginBottom: 12 },
 });

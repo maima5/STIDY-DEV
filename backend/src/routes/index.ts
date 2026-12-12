@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import authRoutes from '../modules/auth/auth.routes';
-import scheduleRoutes from '../modules/schedules/schedules.routes';
+import scheduleRoutes, { attachmentFileRouter } from '../modules/schedules/schedules.routes';
 import profileRoutes from '../modules/profile/profile.routes';
 import sessionRoutes from '../modules/sessions/sessions.routes';
 import examRoutes from '../modules/exams/exams.routes';
@@ -19,6 +19,7 @@ api.get('/health', async (_req, res) => {
 });
 
 api.use('/auth', authRoutes);            // login, register, profil akun, ganti/lupa kata sandi, ganti email
+api.use('/files', attachmentFileRouter);    // unduh lampiran materi (URL bertanda tangan)
 api.use('/schedules', scheduleRoutes);   // CRUD jadwal belajar (mata kuliah, materi, lampiran)
 api.use('/profile', profileRoutes);      // profil + statistik, foto profil, pengaturan
 api.use('/sessions', sessionRoutes);     // sesi fokus / belajar (pomodoro)

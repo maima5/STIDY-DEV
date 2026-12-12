@@ -87,6 +87,19 @@ describe('pengguna', () => {
 
     expect((await api().get('/api/admin/users/00000000-0000-0000-0000-000000000000').set(admin.auth)).status).toBe(404);
   });
+
+  it('menerima ID non-RFC yang tersimpan di Postgres (data dummy), menolak yang bukan UUID', async () => {
+    const legacyId = 'a1000000-0000-0000-0000-000000000099'; // digit versi 0: ditolak z.uuid(), diterima kolom uuid
+    await query(
+      `insert into users (id, name, email, password_hash) values ($1, 'Data Lama', 'lama.${Date.now()}@test.id', 'x')`,
+      [legacyId]);
+    const r = await api().get(`/api/admin/users/${legacyId}`).set(admin.auth);
+    expect(r.status).toBe(200);
+    expect(r.body.data).toMatchObject({ id: legacyId, name: 'Data Lama' });
+    await query('delete from users where id = $1', [legacyId]);
+
+    expect((await api().get('/api/admin/users/bukan-id').set(admin.auth)).status).toBe(422);
+  });
 });
 
 describe('PATCH /api/admin/users/:id/status', () => {

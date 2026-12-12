@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, apiUrl, appendFile } from './api';
 import { Attachment, Course, CourseInput, Material, MaterialLevel } from '@/types/schedule';
 
 // Semua endpoint mutasi mengembalikan Course lengkap terbaru (lihat backend schedules.routes.ts).
@@ -42,6 +42,21 @@ export async function createAttachment(courseId: string, materialId: string, fil
     method: 'POST', body: file,
   })).data;
 }
+
+/** Unggah file (multipart, field "file", maks 10 MB). */
+export async function uploadAttachment(
+  courseId: string, materialId: string, file: { uri: string; name: string; type: string },
+) {
+  const form = new FormData();
+  await appendFile(form, 'file', file);
+  form.append('name', file.name);
+  return (await api<Course>(`/schedules/${courseId}/materials/${materialId}/attachments`, {
+    method: 'POST', body: form,
+  })).data;
+}
+
+/** URL lengkap untuk membuka lampiran (file unggahan memakai path relatif dari backend). */
+export const attachmentHref = (url?: string) => (!url ? null : /^https?:/i.test(url) ? url : apiUrl(url));
 
 export async function deleteAttachment(courseId: string, materialId: string, attachmentId: string) {
   return (await api<Course>(`/schedules/${courseId}/materials/${materialId}/attachments/${attachmentId}`, {

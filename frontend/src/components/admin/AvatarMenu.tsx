@@ -1,4 +1,4 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -29,7 +29,11 @@ export default function AvatarMenu() {
       <View style={[styles.menu, { top: insets.top + 60 }]}>
         <View style={styles.head}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{profile?.initials ?? 'AD'}</Text>
+            {profile?.avatarUri ? (
+              <Image source={{ uri: profile.avatarUri }} style={StyleSheet.absoluteFill} />
+            ) : (
+              <Text style={styles.avatarText}>{profile?.initials ?? 'AD'}</Text>
+            )}
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.name} numberOfLines={1}>{profile?.name ?? 'Admin S-Tidy'}</Text>
@@ -64,7 +68,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: AdminColors.border, paddingVertical: 6, ...AdminShadow.card,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 10 },
-  avatar: {
+  avatar: { overflow: 'hidden',
     width: 36, height: 36, borderRadius: 10, backgroundColor: AdminColors.avatar,
     alignItems: 'center', justifyContent: 'center',
   },

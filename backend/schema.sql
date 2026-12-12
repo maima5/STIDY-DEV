@@ -115,6 +115,9 @@ create table material_attachments (
   name        varchar(255) not null,
   description varchar(255) not null default '',
   url         text,
+  mime_type   varchar(127),
+  size_bytes  int,
+  data        bytea,                                  -- isi file bila diunggah (maks 10 MB)
   created_at  timestamptz  not null default now()
 );
 create index material_attachments_material_idx on material_attachments (material_id);

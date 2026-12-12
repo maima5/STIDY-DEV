@@ -21,6 +21,7 @@ type Ctx = {
   saveNote: (courseId: string, materialId: string, note: string) => Promise<void>;
   addAttachment: (courseId: string, materialId: string, file: Omit<Attachment, 'id'>) => Promise<void>;
   removeAttachment: (courseId: string, materialId: string, attachmentId: string) => Promise<void>;
+  uploadAttachment: (courseId: string, materialId: string, file: { uri: string; name: string; type: string }) => Promise<void>;
 };
 
 const ScheduleContext = createContext<Ctx | null>(null);
@@ -133,6 +134,10 @@ export function ScheduleProvider({ children }: { children: ReactNode }) {
 
     addAttachment: (courseId, materialId, file) => run('Gagal menambah lampiran', async () => {
       replaceCourse(await scheduleApi.createAttachment(courseId, materialId, file));
+    }),
+
+    uploadAttachment: (courseId, materialId, file) => run('Gagal mengunggah file', async () => {
+      replaceCourse(await scheduleApi.uploadAttachment(courseId, materialId, file));
     }),
 
     removeAttachment: (courseId, materialId, attachmentId) => optimisticMaterial(

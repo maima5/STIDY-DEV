@@ -8,25 +8,26 @@ import SectionHeader from '@/components/dashboard/SectionHeader';
 import StatCard from '@/components/dashboard/StatCard';
 import InsightCard from '@/components/dashboard/InsightCard';
 import { Colors } from '@/constants/auth-theme';
-import { MOCK_USER } from '@/constants/mock-user';
+import { useCurrentUser } from '@/context/profile-context';
 import { useFocus } from '@/context/focus-context';
 
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
 
 export default function HomeScreen() {
+  const currentUser = useCurrentUser();
   const timer = useFocus();
   const today = new Date();
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <AppHeader initials={MOCK_USER.initials} />
+      <AppHeader initials={currentUser.initials} />
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         {/* greeting */}
         <View style={styles.greetRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.eyebrow}>SELAMAT DATANG KEMBALI</Text>
-            <Text style={styles.hello}>Halo, {MOCK_USER.firstName}</Text>
+            <Text style={styles.hello}>Halo, {currentUser.firstName}</Text>
             <Text style={styles.sub}>Satu sesi kecil hari ini, satu langkah lebih dekat.</Text>
           </View>
           <View style={styles.date}>

@@ -16,6 +16,9 @@ const schema = z.object({
   API_URL: z.string().default('http://localhost:4000'),   // URL publik backend (dipakai di tautan email)
   APP_TIMEZONE: z.string().default('Asia/Jakarta'),        // zona waktu statistik harian/mingguan
 
+  // Kode rahasia untuk daftar sebagai admin. Kosong = pendaftaran admin dinonaktifkan.
+  ADMIN_REGISTER_CODE: z.string().default(''),
+
   // Ringkasan AI (Gemini). Kosong = pakai peringkas bawaan (tanpa API key).
   GEMINI_API_KEY: z.string().default(''),
   GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),

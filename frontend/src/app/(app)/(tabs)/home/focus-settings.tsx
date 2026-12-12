@@ -9,12 +9,13 @@ import TimerCard from '@/components/focus/TimerCard';
 import ScreenBackground from '@/components/schedule/ScreenBackground';
 import { Eyebrow } from '@/components/schedule/ScheduleBits';
 import { Colors } from '@/constants/auth-theme';
-import { MOCK_USER } from '@/constants/mock-user';
+import { useCurrentUser } from '@/context/profile-context';
 import { useFocus } from '@/context/focus-context';
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
 export default function FocusScreen() {
+  const currentUser = useCurrentUser();
   const focus = useFocus();
   const [editing, setEditing] = useState(false);
   const { settings } = focus;
@@ -31,7 +32,7 @@ export default function FocusScreen() {
           <Text style={styles.headerTitle}>Waktu Fokus</Text>
         </View>
         <Pressable style={styles.avatar} onPress={() => router.navigate('/profile')}>
-          <Text style={styles.avatarText}>{MOCK_USER.initials}</Text>
+          <Text style={styles.avatarText}>{currentUser.initials}</Text>
         </Pressable>
       </View>
 

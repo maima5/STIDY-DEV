@@ -27,7 +27,10 @@ const RESET_TOKEN_MINUTES = 15; // sama dengan teks di layar Lupa Kata Sandi
 const EMAIL_CHANGE_HOURS = 24;
 
 // ---------- schemas ----------
-const registerSchema = z.object({ email: emailRule, name: nameRule, password: passwordRule });
+const registerSchema = z.object({
+  email: emailRule, name: nameRule, password: passwordRule,
+  adminCode: z.string().trim().max(200).optional(), // diisi hanya dari layar Daftar Admin
+});
 const loginSchema = z.object({
   identifier: z.string().trim().min(1, 'Wajib diisi'), // email
   password: z.string().min(1, 'Wajib diisi'),
@@ -58,7 +61,15 @@ async function issueSession(req: Request, res: Response, userId: string) {
 
 // ---------- POST /register ----------
 router.post('/register', validate(registerSchema), async (req, res) => {
-  const { email, name, password } = req.body;
+  const { email, name, password, adminCode } = req.body;
+
+  let role: 'user' | 'admin' = 'user';
+  if (adminCode !== undefined) {
+    const expected = env.ADMIN_REGISTER_CODE;
+    if (!expected) throw new AppError(403, 'ADMIN_REGISTER_DISABLED', 'Pendaftaran admin tidak diaktifkan');
+    if (sha256(adminCode) !== sha256(expected)) throw new AppError(403, 'INVALID_ADMIN_CODE', 'Kode admin salah');
+    role = 'admin';
+  }
 
   const dup = await query(
     'select email from users where lower(email) = $1', [email]);
@@ -68,13 +79,13 @@ router.post('/register', validate(registerSchema), async (req, res) => {
 
   const passwordHash = await hashPassword(password);
   const u = await query(
-    'insert into users (email, name, password_hash) values ($1, $2, $3) returning id, email, name, created_at',
-    [email, name, passwordHash]);
+    'insert into users (email, name, password_hash, role) values ($1, $2, $3, $4) returning id, email, name, role, created_at',
+    [email, name, passwordHash, role]);
 
   await notifyAdmins({
     kind: 'new_users',
-    title: 'Pengguna baru mendaftar',
-    description: `${name} (${email}) baru saja membuat akun.`,
+    title: role === 'admin' ? 'Admin baru mendaftar' : 'Pengguna baru mendaftar',
+    description: `${name} (${email}) baru saja membuat akun${role === 'admin' ? ' admin' : ''}.`,
     targetUserId: u.rows[0].id,
   });
 

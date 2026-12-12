@@ -98,9 +98,12 @@ export function NotesTab({ material, onSave }: { material: Material; onSave: (no
 
 // ── Lampiran / File ──────────────────────────────────────────────
 
-type AttachmentsProps = { attachments: Attachment[]; onAdd: () => void; onRemove: (id: string) => void };
+type AttachmentsProps = {
+  attachments: Attachment[]; onAdd: () => void; onRemove: (id: string) => void;
+  onOpen?: (url?: string) => void; uploading?: boolean;
+};
 
-export function AttachmentsTab({ attachments, onAdd, onRemove }: AttachmentsProps) {
+export function AttachmentsTab({ attachments, onAdd, onRemove, onOpen, uploading }: AttachmentsProps) {
   return (
     <TabCard
       icon={<Feather name="paperclip" size={18} color={Colors.deep} />}
@@ -108,7 +111,7 @@ export function AttachmentsTab({ attachments, onAdd, onRemove }: AttachmentsProp
     >
       {attachments.length === 0 && <Text style={[styles.empty, { marginBottom: 12 }]}>Belum ada file terlampir.</Text>}
       {attachments.map((file) => (
-        <View key={file.id} style={styles.file}>
+        <Pressable key={file.id} style={styles.file} onPress={() => onOpen?.(file.url)} disabled={!file.url}>
           <View style={styles.fileIcon}><Feather name="file-text" size={17} color={Colors.deep} /></View>
           <View style={{ flex: 1 }}>
             <Text style={styles.fileName} numberOfLines={1}>{file.name}</Text>
@@ -117,11 +120,11 @@ export function AttachmentsTab({ attachments, onAdd, onRemove }: AttachmentsProp
           <Pressable onPress={() => onRemove(file.id)} hitSlop={10}>
             <Feather name="x" size={16} color={Colors.muted} />
           </Pressable>
-        </View>
+        </Pressable>
       ))}
-      <Pressable style={({ pressed }) => [styles.upload, pressed && { opacity: 0.85 }]} onPress={onAdd}>
-        <Feather name="upload" size={16} color={Colors.deep} />
-        <Text style={styles.uploadText}>Tambahkan File</Text>
+      <Pressable style={({ pressed }) => [styles.upload, pressed && { opacity: 0.85 }]} onPress={onAdd} disabled={uploading}>
+        <Feather name={uploading ? 'loader' : 'upload'} size={16} color={Colors.deep} />
+        <Text style={styles.uploadText}>{uploading ? 'Mengunggah...' : 'Tambahkan File'}</Text>
       </Pressable>
     </TabCard>
   );

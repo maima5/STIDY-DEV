@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View, Image } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { Href, router, usePathname } from 'expo-router';
@@ -61,7 +61,11 @@ export default function AdminDrawer() {
         {/* kepala */}
         <View style={styles.head}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{profile?.initials ?? 'AD'}</Text>
+            {profile?.avatarUri ? (
+              <Image source={{ uri: profile.avatarUri }} style={StyleSheet.absoluteFill} />
+            ) : (
+              <Text style={styles.avatarText}>{profile?.initials ?? 'AD'}</Text>
+            )}
           </View>
           <View style={{ gap: 4, flex: 1 }}>
             <Text style={styles.name} numberOfLines={1}>{profile?.name ?? 'Admin S-Tidy'}</Text>
@@ -109,7 +113,7 @@ const styles = StyleSheet.create({
     backgroundColor: AdminColors.surface, borderTopRightRadius: 28, borderBottomRightRadius: 28,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 4, paddingBottom: 16 },
-  avatar: {
+  avatar: { overflow: 'hidden',
     width: 44, height: 44, borderRadius: 12, backgroundColor: AdminColors.avatar,
     alignItems: 'center', justifyContent: 'center',
   },

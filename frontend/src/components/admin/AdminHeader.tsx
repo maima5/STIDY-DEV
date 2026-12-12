@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, Image } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
 import { AdminColors } from '@/constants/admin-theme';
@@ -33,7 +33,11 @@ export default function AdminHeader({ showBell = true }: { showBell?: boolean })
           </Pressable>
         )}
         <Pressable style={styles.avatar} onPress={() => setAvatarMenuOpen(true)} accessibilityLabel="Menu akun">
-          <Text style={styles.avatarText}>{profile?.initials ?? 'AD'}</Text>
+          {profile?.avatarUri ? (
+              <Image source={{ uri: profile.avatarUri }} style={StyleSheet.absoluteFill} />
+            ) : (
+              <Text style={styles.avatarText}>{profile?.initials ?? 'AD'}</Text>
+            )}
         </Pressable>
       </View>
     </View>
@@ -60,7 +64,7 @@ const styles = StyleSheet.create({
     position: 'absolute', top: 5, right: 5, width: 12, height: 12, borderRadius: 6,
     backgroundColor: AdminColors.danger, borderWidth: 2, borderColor: AdminColors.surface,
   },
-  avatar: {
+  avatar: { overflow: 'hidden',
     width: 40, height: 40, borderRadius: 12, backgroundColor: AdminColors.avatar,
     alignItems: 'center', justifyContent: 'center',
   },

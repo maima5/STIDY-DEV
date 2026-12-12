@@ -261,7 +261,7 @@ describe('Gemini', () => {
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
     const body = JSON.parse(init.body as string);
     expect(body.contents[0].parts[0].text).toContain('Fotosintesis adalah proses');
-    expect(body.generationConfig).toEqual({ responseMimeType: 'application/json' });
+    expect(body.generationConfig).toEqual({ responseMimeType: 'application/json', maxOutputTokens: 8192 });
   });
 
   it('menerima JSON yang dibungkus ```json', async () => {

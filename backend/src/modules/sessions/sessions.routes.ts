@@ -7,7 +7,7 @@ import { requireAuth } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { AppError } from '../../utils/errors';
 import { ok, created } from '../../utils/response';
-import { uuidParam } from '../../utils/schemas';
+import { idRule, uuidParam } from '../../utils/schemas';
 import { getUserStudyStats } from './sessions.service';
 
 const router = Router();
@@ -22,8 +22,8 @@ const createSchema = z.object({
   focusMinutes: minutes.default(0),
   startedAt: datetime.optional(),
   endedAt: datetime.optional(),
-  courseId: z.string().uuid().optional(),
-  materialId: z.string().uuid().optional(),
+  courseId: idRule.optional(),
+  materialId: idRule.optional(),
 }).refine((v) => !v.startedAt || !v.endedAt || Date.parse(v.endedAt) >= Date.parse(v.startedAt), {
   message: 'endedAt harus setelah startedAt', path: ['endedAt'],
 });

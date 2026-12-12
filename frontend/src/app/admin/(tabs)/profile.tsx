@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, Image } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -33,7 +33,11 @@ export default function AdminProfileScreen() {
           <View style={styles.halo} />
           <Pressable onPress={() => openSheet({ type: 'photo' })} accessibilityLabel="Ubah foto profil">
             <View style={styles.avatar}>
+              {profile?.avatarUri ? (
+              <Image source={{ uri: profile.avatarUri }} style={StyleSheet.absoluteFill} />
+            ) : (
               <Text style={styles.avatarText}>{profile?.initials ?? 'AD'}</Text>
+            )}
             </View>
             <View style={styles.editBadge}>
               <Feather name="edit-2" size={12} color={AdminColors.white} />
@@ -137,7 +141,7 @@ const styles = StyleSheet.create({
   halo: {
     position: 'absolute', top: -80, width: 150, height: 150, borderRadius: 75, backgroundColor: AdminColors.mint,
   },
-  avatar: {
+  avatar: { overflow: 'hidden',
     width: 64, height: 64, borderRadius: 18, backgroundColor: AdminColors.avatar,
     alignItems: 'center', justifyContent: 'center',
   },

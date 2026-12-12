@@ -35,10 +35,10 @@ export async function login(email: string, password: string) {
 
 // ── POST /api/auth/register ─────────────────────────────────────
 
-export async function register(email: string, name: string, password: string) {
+export async function register(email: string, name: string, password: string, adminCode?: string) {
   const res = await api<RegisterData>('/auth/register', {
     method: 'POST',
-    body: { email, name, password },
+    body: adminCode ? { email, name, password, adminCode } : { email, name, password },
     noAuth: true,
   });
 

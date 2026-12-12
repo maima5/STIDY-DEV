@@ -55,7 +55,7 @@ export type AdminStats = {
 
 export type AdminSummary = { total: number; deactivated: number; activated: number };
 
-export type AdminProfile = { id: string; name: string; email: string; initials: string };
+export type AdminProfile = { id: string; name: string; email: string; initials: string; avatarUri?: string | null };
 
 export type UserStatusFilter = 'all' | UserStatus;
 export type UserSort = 'newest' | 'oldest' | 'name' | 'last_login';

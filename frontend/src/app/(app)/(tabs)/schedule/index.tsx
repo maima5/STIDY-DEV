@@ -10,12 +10,13 @@ import ScreenBackground from '@/components/schedule/ScreenBackground';
 import { Eyebrow } from '@/components/schedule/ScheduleBits';
 import GradientButton from '@/components/ui/GradientButton';
 import { Colors } from '@/constants/auth-theme';
-import { MOCK_USER } from '@/constants/mock-user';
+import { useCurrentUser } from '@/context/profile-context';
 import { useSchedule } from '@/context/schedule-context';
 import { Course } from '@/types/schedule';
 import { confirmAction } from '@/utils/confirm';
 
 export default function ScheduleScreen() {
+  const currentUser = useCurrentUser();
   const { courses, deleteCourse, loading, error, refresh } = useSchedule();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -30,7 +31,7 @@ export default function ScheduleScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
-      <AppHeader initials={MOCK_USER.initials} />
+      <AppHeader initials={currentUser.initials} />
       <View style={{ flex: 1 }}>
         <ScreenBackground />
         <ScrollView

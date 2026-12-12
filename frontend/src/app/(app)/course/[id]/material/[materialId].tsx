@@ -12,6 +12,9 @@ import GradientButton from '@/components/ui/GradientButton';
 import { Colors } from '@/constants/auth-theme';
 import { useSchedule } from '@/context/schedule-context';
 import { notify } from '@/utils/confirm';
+import * as DocumentPicker from 'expo-document-picker';
+import { Linking } from 'react-native';
+import { attachmentHref } from '@/services/schedule';
 
 type TabKey = 'summary' | 'notes' | 'files';
 const TABS: { key: TabKey; label: string }[] = [
@@ -23,7 +26,8 @@ const TABS: { key: TabKey; label: string }[] = [
 export default function MaterialDetailScreen() {
   const { id, materialId } = useLocalSearchParams<{ id: string; materialId: string }>();
   const insets = useSafeAreaInsets();
-  const { getCourse, toggleMaterial, saveNote, removeAttachment, loading } = useSchedule();
+  const { getCourse, toggleMaterial, saveNote, removeAttachment, uploadAttachment, loading } = useSchedule();
+  const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState<TabKey>('summary');
 
   const course = getCourse(id);
@@ -34,8 +38,29 @@ export default function MaterialDetailScreen() {
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace(`/course/${course.id}` as Href));
 
-  // TODO: pasang expo-document-picker lalu panggil addAttachment() dari useSchedule
-  const onAddFile = () => notify('Segera hadir', 'Unggah file akan tersedia setelah pemilih dokumen dipasang.');
+  const onAddFile = async () => {
+    if (uploading) return;
+    const res = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
+    if (res.canceled || !res.assets?.[0]) return;
+    const a = res.assets[0];
+    if (a.size && a.size > 10 * 1024 * 1024) {
+      notify('File terlalu besar', 'Ukuran file maksimal 10 MB.');
+      return;
+    }
+    setUploading(true);
+    try {
+      await uploadAttachment(course.id, material.id, {
+        uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const onOpenFile = (url?: string) => {
+    const href = attachmentHref(url);
+    if (href) void Linking.openURL(href);
+  };
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -92,6 +117,8 @@ export default function MaterialDetailScreen() {
                 attachments={material.attachments}
                 onAdd={onAddFile}
                 onRemove={(attachmentId) => removeAttachment(course.id, material.id, attachmentId)}
+                onOpen={onOpenFile}
+                uploading={uploading}
               />
             )}
           </View>
