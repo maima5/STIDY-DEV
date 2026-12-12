@@ -8,7 +8,7 @@ import AdminStackHeader, { goBackToProfile } from '@/components/admin/AdminStack
 import Button from '@/components/admin/Button';
 import FormField from '@/components/admin/FormField';
 import { requestEmailChange } from '@/services/admin';
-import { isValidEmail } from '@/utils/validators';
+import { isValidEmail, NAME_REGEX } from '@/utils/validators';
 
 /** Lama state "berhasil" pada tombol sebelum kembali. */
 const SUCCESS_HOLD = 600;
@@ -21,6 +21,7 @@ export default function PersonalInfoScreen() {
   const [email, setEmail] = useState(profile?.email ?? '');
   const [ready, setReady] = useState(!!profile);
   const [emailError, setEmailError] = useState<string>();
+  const [nameError, setNameError] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -53,6 +54,11 @@ export default function PersonalInfoScreen() {
   const onSave = async () => {
     if (!profile || loading || done) return;
     if (!name.trim()) return;
+    if (nameChanged && !NAME_REGEX.test(name.trim())) {
+      setNameError('Nama minimal 2 karakter dan hanya boleh huruf, spasi, titik, apostrof, atau strip.');
+      return;
+    }
+    setNameError(undefined);
     if (emailChanged && !isValidEmail(email)) {
       setEmailError('Masukkan alamat email yang valid.');
       return;
@@ -91,7 +97,14 @@ export default function PersonalInfoScreen() {
       <AdminStackHeader title="Informasi pribadi" onBack={goBackToProfile} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <FormField label="Nama" value={name} onChangeText={setName} autoCapitalize="words" editable={!loading && !done} />
+          <FormField
+            label="Nama"
+            value={name}
+            onChangeText={(t) => { setName(t); if (nameError) setNameError(undefined); }}
+            autoCapitalize="words"
+            editable={!loading && !done}
+            error={nameError}
+          />
           <FormField
             label="Email"
             value={email}

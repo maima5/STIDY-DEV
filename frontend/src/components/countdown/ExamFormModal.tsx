@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import DateField from '@/components/ui/DateField';
 import { Colors, Radius } from '@/constants/auth-theme';
 import { Exam } from '@/types/countdown';
 
@@ -40,48 +41,25 @@ export default function ExamFormModal({ visible, exam, onClose, onSave }: Props)
       Alert.alert('Data belum lengkap', 'Nama mata pelajaran wajib diisi.');
       return;
     }
-    if (!isEdit && !date.trim()) {
+    if (!date) {
       Alert.alert('Data belum lengkap', 'Tanggal ujian wajib diisi.');
       return;
     }
 
-    // ✅ FIX: Bangun ISO date yang valid
-    const timeStr = time.trim() || '08.00';
-    const [hh, mm] = timeStr.replace('.', ':').split(':');
-    const hours = String(hh || '08').padStart(2, '0');
-    const mins = String(mm || '00').padStart(2, '0');
-
-    let isoDate: string;
-    if (isEdit) {
-      // Mode edit: pakai tanggal lama tapi update waktu
-      const baseDateStr = exam!.date.slice(0, 10);
-      isoDate = `${baseDateStr}T${hours}:${mins}:00+07:00`;
-    } else {
-      // Mode tambah: format tanggal dari input
-      // Dukung format DD/MM/YYYY, DD-MM-YYYY, atau YYYY-MM-DD
-      let dateParsed = date.trim();
-      if (dateParsed.includes('/')) {
-        const parts = dateParsed.split('/');
-        if (parts.length === 3) {
-          dateParsed = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-        }
-      } else if (dateParsed.match(/^\d{2}-\d{2}-\d{4}$/)) {
-        const parts = dateParsed.split('-');
-        dateParsed = `${parts[2]}-${parts[1]}-${parts[0]}`;
-      }
-      isoDate = `${dateParsed}T${hours}:${mins}:00+07:00`;
-    }
-
-    // Validasi apakah tanggal valid
-    const testDate = new Date(isoDate);
-    if (isNaN(testDate.getTime())) {
-      Alert.alert('Format tanggal salah', 'Gunakan format YYYY-MM-DD, DD/MM/YYYY, atau DD-MM-YYYY.');
+    // waktu: "10.00" / "10:00" / "10" -> 10.00 (default 08.00)
+    const m = (time.trim() || '08.00').match(/^(\d{1,2})(?:[.:]?(\d{2}))?$/);
+    const h = Number(m?.[1]);
+    const min = Number(m?.[2] ?? '0');
+    if (!m || h > 23 || min > 59) {
+      Alert.alert('Format waktu salah', 'Gunakan format HH.MM, misalnya 08.00.');
       return;
     }
+    const hours = String(h).padStart(2, '0');
+    const mins = String(min).padStart(2, '0');
 
     onSave({
       subject: subject.trim(),
-      date: isoDate,
+      date: `${date}T${hours}:${mins}:00+07:00`,
       time: `${hours}.${mins}`,
       room: room.trim() || undefined,
       notes: notes.trim() || undefined,
@@ -118,18 +96,8 @@ export default function ExamFormModal({ visible, exam, onClose, onSave }: Props)
           onChangeText={setSubject}
         />
 
-        {!isEdit && (
-          <>
-            <Text style={styles.label}>Tanggal ujian</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="YYYY-MM-DD atau DD/MM/YYYY"
-              placeholderTextColor={Colors.placeholder}
-              value={date}
-              onChangeText={setDate}
-            />
-          </>
-        )}
+        <Text style={styles.label}>Tanggal ujian</Text>
+        <DateField value={date} onChange={setDate} />
 
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
@@ -138,6 +106,7 @@ export default function ExamFormModal({ visible, exam, onClose, onSave }: Props)
               style={styles.input}
               placeholder="10.00"
               placeholderTextColor={Colors.placeholder}
+              keyboardType="numbers-and-punctuation"
               value={time}
               onChangeText={setTime}
             />

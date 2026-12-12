@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { FocusFinish, FocusPhase, FocusSettings } from '@/types/focus';
 import { recordFocusSession } from '@/services/sessions';
+import {
+  cancelFocusAlerts, primeFocusAlerts, ringFocusDone, scheduleFocusAlerts, stopFocusRing, warnFocusEnding,
+} from '@/services/focus-alerts';
+
+/** Sisa detik saat pengingat "hampir habis" muncul */
+export const FOCUS_WARN_SECONDS = 60;
 
 export const DEFAULT_FOCUS_SETTINGS: FocusSettings = { focusMinutes: 25, breakMinutes: 10, sessions: 4 };
 
@@ -18,15 +24,23 @@ export function usePomodoro(initial: FocusSettings = DEFAULT_FOCUS_SETTINGS) {
   const [finished, setFinished] = useState(false);
   // Waktu selesai (epoch ms) — dihitung dari jam, bukan dari jumlah tick, agar tidak melenceng
   const endsAt = useRef(0);
+  const phaseRef = useRef<FocusPhase>('focus');
+  phaseRef.current = phase;
+  /** Bertambah setiap sesi fokus berhasil dicatat ke backend (dipakai Beranda untuk memuat ulang rekap) */
+  const [recorded, setRecorded] = useState(0);
 
   useEffect(() => {
     if (!running) return;
     const id = setInterval(() => {
       const left = Math.max(0, Math.ceil((endsAt.current - Date.now()) / 1000));
-      setSecondsLeft(left);
+      setSecondsLeft((prev) => {
+        if (prev > FOCUS_WARN_SECONDS && left <= FOCUS_WARN_SECONDS && left > 0) warnFocusEnding(phaseRef.current);
+        return left;
+      });
       if (left === 0) {
         setRunning(false);
         setFinished(true);
+        ringFocusDone(phaseRef.current);
       }
     }, 250);
     return () => clearInterval(id);
@@ -36,19 +50,27 @@ export function usePomodoro(initial: FocusSettings = DEFAULT_FOCUS_SETTINGS) {
   useEffect(() => {
     if (!finished || phase !== 'focus') return;
     recordFocusSession({ focusMinutes: settings.focusMinutes, endedAt: new Date(endsAt.current || Date.now()).toISOString() })
+      .then(() => setRecorded((n) => n + 1))
       .catch((err) => console.warn('Gagal mencatat sesi fokus:', err));
   }, [finished]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const start = (seconds: number) => {
+  const start = (seconds: number, nextPhase: FocusPhase = phase) => {
     endsAt.current = Date.now() + seconds * 1000;
     setRunning(true);
+    primeFocusAlerts();
+    void scheduleFocusAlerts(endsAt.current, nextPhase);
+  };
+
+  const stop = () => {
+    setRunning(false);
+    void cancelFocusAlerts();
   };
 
   const toggle = () => {
     if (finished || secondsLeft === 0) return;
     if (running) {
       setSecondsLeft(Math.max(1, Math.ceil((endsAt.current - Date.now()) / 1000)));
-      setRunning(false);
+      stop();
     } else {
       start(secondsLeft);
     }
@@ -56,7 +78,7 @@ export function usePomodoro(initial: FocusSettings = DEFAULT_FOCUS_SETTINGS) {
 
   /** Mengulang hitung mundur fase yang sedang berjalan. */
   const reset = () => {
-    setRunning(false);
+    stop();
     setFinished(false);
     setSecondsLeft(durationOf(phase, settings));
   };
@@ -73,14 +95,15 @@ export function usePomodoro(initial: FocusSettings = DEFAULT_FOCUS_SETTINGS) {
     setSession(nextSession);
     setSecondsLeft(seconds);
     setFinished(false);
-    if (autoStart && !isLastFocus) start(seconds);
+    stopFocusRing();
+    if (autoStart && !isLastFocus) start(seconds, nextPhase);
   };
 
   /** Menyimpan durasi baru dan mengulang hitung mundur fase saat ini. */
   const saveSettings = (next: FocusSettings) => {
     setSettings(next);
     setSession((s) => Math.min(s, next.sessions));
-    setRunning(false);
+    stop();
     setFinished(false);
     setSecondsLeft(durationOf(phase, next));
   };
@@ -92,6 +115,9 @@ export function usePomodoro(initial: FocusSettings = DEFAULT_FOCUS_SETTINGS) {
     secondsLeft,
     time: `${pad(Math.floor(secondsLeft / 60))}:${pad(secondsLeft % 60)}`,
     running,
+    /** Sisa ≤ 1 menit pada fase yang sedang berjalan */
+    endingSoon: running && secondsLeft > 0 && secondsLeft <= FOCUS_WARN_SECONDS,
+    recorded,
     /** Belum pernah dijalankan pada fase ini */
     idle: !running && secondsLeft === durationOf(phase, settings),
     finish,

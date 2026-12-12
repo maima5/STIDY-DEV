@@ -11,9 +11,11 @@ type Props = {
   session?: string;
   /** Ketuk kartu untuk membuka halaman Waktu Fokus */
   onPress?: () => void;
+  /** Sisa ≤ 1 menit: tampilkan pengingat */
+  endingSoon?: boolean;
 };
 
-export default function FocusCard({ time, running, onToggle, onReset, session = 'Sesi 1 dari 4', onPress }: Props) {
+export default function FocusCard({ time, running, onToggle, onReset, session = 'Sesi 1 dari 4', onPress, endingSoon }: Props) {
   return (
     <Pressable style={styles.shadow} onPress={onPress} disabled={!onPress}>
       <LinearGradient colors={['#0E8A70', '#2FAE8F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
@@ -33,6 +35,12 @@ export default function FocusCard({ time, running, onToggle, onReset, session = 
             <Text style={styles.title}>Belajar tanpa distraksi</Text>
             <Text style={styles.sub}>Atur ritmemu, lalu mulai fokus.</Text>
             <Text style={styles.time}>{time}</Text>
+            {endingSoon && (
+              <View style={styles.warn}>
+                <Feather name="bell" size={12} color="#fff" />
+                <Text style={styles.warnText}>Tinggal 1 menit lagi!</Text>
+              </View>
+            )}
           </View>
           <View style={styles.actions}>
             <Pressable style={styles.play} onPress={onToggle}>
@@ -49,6 +57,11 @@ export default function FocusCard({ time, running, onToggle, onReset, session = 
 }
 
 const styles = StyleSheet.create({
+  warn: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 6,
+    backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4,
+  },
+  warnText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
   shadow: {
     marginTop: 20, borderRadius: 28,
     shadowColor: Colors.deep, shadowOpacity: 0.3, shadowRadius: 18,

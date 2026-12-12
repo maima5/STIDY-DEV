@@ -30,11 +30,11 @@ Pengguna gratis mendapat kuota ringkasan AI harian. Pengguna **Premium** (berlan
 - Validasi input dengan **zod**; keamanan dengan helmet, CORS, dan rate limit
 - Autentikasi **JWT** (access token 15 menit) + refresh token di cookie httpOnly
 - Membaca dokumen untuk ringkasan: `unpdf` (PDF), `mammoth` (DOCX); upload lewat `multer`
-- Dilengkapi **109 test** otomatis (`npm test`, memakai PGlite sebagai Postgres di memori)
+- Dilengkapi **112 test** otomatis (`npm test`, memakai PGlite sebagai Postgres di memori)
 
 ### 03 Data
 - **PostgreSQL di Supabase** (region ap-southeast-1)
-- Skema lengkap di `backend/schema.sql`; perubahan bertahap di `backend/migrations/001–006`, dijalankan dengan `npm run migrate` (tercatat di tabel `schema_migrations`)
+- Skema lengkap di `backend/schema.sql`; perubahan bertahap di `backend/migrations/001–007`, dijalankan dengan `npm run migrate` (tercatat di tabel `schema_migrations`)
 - Data tersimpan **permanen**, termasuk file lampiran (kolom `bytea`) dan foto profil
 
 ### 04 Layanan Pihak Ketiga

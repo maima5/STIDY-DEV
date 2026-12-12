@@ -43,6 +43,7 @@ export default function FocusScreen() {
             phase={focus.phase}
             time={focus.time}
             running={focus.running}
+            endingSoon={focus.endingSoon}
             idle={focus.idle}
             session={focus.session}
             totalSessions={settings.sessions}

@@ -103,7 +103,7 @@ async function claimQuota(userId: string): Promise<string> {
 }
 
 const quotaExceeded = (q: Awaited<ReturnType<typeof getQuota>>) => new AppError(429, 'AI_QUOTA_EXCEEDED',
-  `Kuota ringkasan AI gratis hari ini (${env.AI_FREE_DAILY_LIMIT}x) sudah terpakai. Upgrade ke S-Tidy Plus untuk meringkas lagi, `
+  `Kuota ringkasan AI gratis hari ini (${env.AI_FREE_DAILY_LIMIT}x) sudah terpakai. Upgrade ke S-Tidy Premium untuk meringkas lagi, `
   + `atau tunggu kuota direset pukul ${resetLabel()}.`,
   { limit: env.AI_FREE_DAILY_LIMIT, used: q.used, resetAt: q.resetAt });
 

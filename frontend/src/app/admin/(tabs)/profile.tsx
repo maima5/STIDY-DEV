@@ -94,8 +94,10 @@ export default function AdminProfileScreen() {
         {/* lainnya */}
         <Text style={styles.sectionTitle}>Lainnya</Text>
         <View style={styles.card}>
-          {/* TODO: halaman Pusat bantuan belum ada */}
-          <SettingRow icon="help-circle" title="Pusat bantuan" sub="Panduan penggunaan panel admin" last onPress={() => {}} />
+          <SettingRow
+            icon="help-circle" title="Pusat bantuan" sub="Panduan penggunaan panel admin" last
+            onPress={() => router.push('/admin/help-center')}
+          />
         </View>
 
         <Pressable style={({ pressed }) => [styles.logout, pressed && { backgroundColor: AdminColors.bg }]} onPress={onLogout}>
@@ -131,7 +133,8 @@ function SettingRow({ icon, title, sub, right, onPress, last }: {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: AdminColors.surface },
   scrollView: { flex: 1, backgroundColor: AdminColors.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  // layar lebar (web/tablet): konten dibatasi agar kartu tidak melebar
+  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' },
   eyebrow: { fontSize: 10.5, letterSpacing: 1.5, fontWeight: '700', color: AdminColors.muted },
 
   identity: {

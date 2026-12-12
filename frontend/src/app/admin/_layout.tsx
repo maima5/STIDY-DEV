@@ -69,6 +69,7 @@ function AdminGate() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="personal-info" />
             <Stack.Screen name="security" />
+            <Stack.Screen name="help-center" />
           </Stack>
           <AdminDrawer />
           <AvatarMenu />

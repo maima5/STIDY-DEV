@@ -1,6 +1,7 @@
 // Detail transaksi: pending (nomor VA / GoPay + hitung mundur), berhasil, atau gagal/kedaluwarsa.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
@@ -13,7 +14,7 @@ import {
 import { Colors } from '@/constants/auth-theme';
 import { ApiError } from '@/services/api';
 import {
-  channelLabel, getTransaction, groupDigits, PaymentTransaction, simulatePayment,
+  channelLabel, formatRupiah, getTransaction, groupDigits, PaymentTransaction, simulatePayment,
 } from '@/services/payments';
 
 const POLL_MS = 10_000;
@@ -95,7 +96,9 @@ export default function TransactionScreen() {
   }
 
   const left = remaining(trx.expiresAt);
-  const payUrl = Platform.OS === 'web' ? (trx.qrUrl ?? trx.actionUrl) : (trx.actionUrl ?? trx.qrUrl);
+  // QR selalu tampil untuk GoPay; tombol deeplink hanya di HP (web tidak bisa membuka aplikasi Gojek)
+  const payUrl = Platform.OS === 'web' ? null : trx.actionUrl;
+  const isGopay = trx.paymentChannel === 'gopay';
 
   return (
     <SafeAreaView edges={['top']} style={styles.safe}>
@@ -137,7 +140,7 @@ export default function TransactionScreen() {
         )}
 
         {/* instruksi bayar (pending) */}
-        {isPending && (trx.vaNumber || payUrl || trx.paymentChannel === 'gopay') && (
+        {isPending && (trx.vaNumber || payUrl || isGopay) && (
           <Card>
             {trx.vaNumber ? (
               <>
@@ -160,9 +163,28 @@ export default function TransactionScreen() {
               </>
             ) : (
               <>
-                <Eyebrow>GOPAY</Eyebrow>
+                <Eyebrow>SCAN QR GOPAY</Eyebrow>
+                <View style={styles.qrBox}>
+                  {trx.qrUrl ? (
+                    <Image source={{ uri: trx.qrUrl }} style={styles.qr} resizeMode="contain" accessibilityLabel="QR GoPay" />
+                  ) : (
+                    // mode simulasi: QR tiruan dibuat di aplikasi
+                    <QRCode value={`GOPAY-SIMULASI|${trx.orderId}|${Math.round(trx.amount)}`} size={190} />
+                  )}
+                </View>
+                <View style={styles.payee}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.payeeLabel}>Bayar ke</Text>
+                    <Text style={styles.payeeValue}>S-Tidy (Merchant GoPay)</Text>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={styles.payeeLabel}>Nominal</Text>
+                    <Text style={styles.payeeValue}>{formatRupiah(trx.amount)}</Text>
+                  </View>
+                </View>
                 <Text style={styles.gopayText}>
-                  Buka aplikasi Gojek / GoPay untuk menyelesaikan pembayaran.
+                  Buka aplikasi Gojek / GoPay, pilih <Text style={{ fontWeight: '800' }}>Bayar</Text>, lalu scan QR di atas.
+                  {payUrl ? ' Atau ketuk tombol di bawah bila aplikasi ada di HP ini.' : ''}
                 </Text>
               </>
             )}
@@ -255,6 +277,17 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   vaSub: { fontSize: 10.5, color: Colors.muted, marginTop: 4 },
+  qrBox: {
+    alignSelf: 'center', marginTop: 14, padding: 14, backgroundColor: '#fff', borderRadius: 18,
+    borderWidth: 1, borderColor: Colors.border,
+  },
+  qr: { width: 190, height: 190 },
+  payee: {
+    flexDirection: 'row', marginTop: 14, paddingVertical: 10, paddingHorizontal: 12,
+    backgroundColor: Colors.mintWash, borderRadius: 12,
+  },
+  payeeLabel: { fontSize: 10.5, color: Colors.muted },
+  payeeValue: { fontSize: 13, fontWeight: '700', color: Colors.text, marginTop: 2 },
   gopayText: { fontSize: 13, color: Colors.text, marginTop: 10, lineHeight: 19 },
   sim: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   simText: { fontSize: 11, color: Colors.muted },

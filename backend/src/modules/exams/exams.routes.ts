@@ -79,6 +79,13 @@ router.patch('/:id', validate(updateSchema), async (req, res) => {
     [uuidParam(req.params.id), req.user!.id, b.subject ?? null, b.examAt ?? null,
       b.room !== undefined, b.room ?? null, b.notes !== undefined, b.notes ?? null, env.APP_TIMEZONE]);
   if (!r.rowCount) throw notFound();
+  // ujian dari Jadwal Belajar: tanggal mata kuliahnya ikut diperbarui
+  if (b.examAt) {
+    await query(
+      `update courses c set exam_date = (e.exam_at at time zone $2)::date
+       from exams e where e.id = $1 and e.course_id = c.id`,
+      [uuidParam(req.params.id), env.APP_TIMEZONE]);
+  }
   ok(res, r.rows[0], 'Ujian diperbarui');
 });
 

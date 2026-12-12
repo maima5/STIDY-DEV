@@ -13,3 +13,18 @@ export interface FocusSessionInput {
 export async function recordFocusSession(input: FocusSessionInput): Promise<void> {
   await api('/sessions', { method: 'POST', body: { status: 'completed', ...input } });
 }
+
+export interface WeeklyRecap {
+  weekStart: string;
+  weekEnd: string;
+  focusHours: number;
+  completedSessions: number;
+  prevFocusHours: number;
+  changePercent: number | null;
+  bestPeriod: 'pagi' | 'siang' | 'sore' | 'malam' | null;
+}
+
+/** Rekap minggu berjalan (Senin–Minggu) untuk Beranda */
+export async function getWeeklyRecap(): Promise<WeeklyRecap> {
+  return (await api<WeeklyRecap>('/sessions/weekly')).data;
+}

@@ -11,7 +11,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import AppHeader from '@/components/dashboard/AppHeader';
 import ExamListCard from '@/components/countdown/ExamListCard';
 import ExamFormModal from '@/components/countdown/ExamFormModal';
@@ -72,6 +72,8 @@ function CountdownDetail({ exam, onBack }: { exam: Exam; onBack: () => void }) {
 
 export default function CountdownScreen() {
   const currentUser = useCurrentUser();
+  // dari Beranda: ?examId=<id> membuka detail hitung mundur, ?add=1 membuka form tambah
+  const params = useLocalSearchParams<{ examId?: string; add?: string }>();
   const [exams, setExams] = useState<Exam[]>([]);
   const [search, setSearch] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -98,6 +100,20 @@ export default function CountdownScreen() {
   useEffect(() => {
     loadExams();
   }, [loadExams]);
+
+  useEffect(() => {
+    if (params.add === '1') {
+      setShowAddModal(true);
+      router.setParams({ add: undefined });
+    }
+  }, [params.add]);
+
+  useEffect(() => {
+    if (!params.examId || !exams.length) return;
+    const target = exams.find((e) => e.id === params.examId);
+    if (target) setDetailExam(target);
+    router.setParams({ examId: undefined });
+  }, [params.examId, exams]);
 
   // Jika sedang di halaman detail, tampilkan detail countdown
   if (detailExam) {

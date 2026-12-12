@@ -317,10 +317,12 @@ create table if not exists exams (
   exam_at    timestamptz  not null,
   room       varchar(100),
   notes      text,
+  course_id  uuid references courses(id) on delete cascade,  -- ujian dari Jadwal Belajar
   created_at timestamptz  not null default now(),
   updated_at timestamptz  not null default now()
 );
 create index if not exists exams_user_idx on exams (user_id, exam_at);
+create unique index if not exists exams_course_uq on exams (course_id) where course_id is not null;
 drop trigger if exists exams_updated on exams;
 create trigger exams_updated before update on exams
   for each row execute function set_updated_at();

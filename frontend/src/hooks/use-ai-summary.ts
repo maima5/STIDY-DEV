@@ -34,7 +34,7 @@ export function useAiSummary() {
   const quotaNote = !quota
     ? undefined
     : quota.premium
-      ? 'S-Tidy Plus aktif · ringkasan tanpa batas'
+      ? 'Premium aktif · ringkasan tanpa batas'
       : quotaExhausted
         ? 'Kuota gratis hari ini habis · reset pukul 00.00 WIB'
         : `Sisa ${quota.remaining} ringkasan gratis hari ini`;
@@ -42,7 +42,7 @@ export function useAiSummary() {
   const promptUpgrade = () => {
     Alert.alert(
       'Kuota Harian Habis',
-      'Ringkasan AI gratis hanya 1x per hari dan direset pukul 00.00 WIB. Upgrade ke S-Tidy Plus untuk meringkas lagi sekarang.',
+      'Ringkasan AI gratis hanya 1x per hari dan direset pukul 00.00 WIB. Upgrade ke S-Tidy Premium untuk meringkas lagi sekarang.',
       [
         { text: 'Nanti', style: 'cancel' },
         { text: 'Upgrade', onPress: () => router.push('/(app)/upgrade') },

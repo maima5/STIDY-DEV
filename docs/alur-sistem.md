@@ -35,7 +35,7 @@ flowchart LR
 | App | `backend/src/app.ts` | helmet, CORS (dev: semua origin, prod: hanya `CLIENT_URL`), `express.json({limit:'1mb'})`, cookie-parser, rate limit `/api/auth` (50 req / 15 menit), 404, error handler |
 | Routing | `backend/src/routes/index.ts` | Memasang 10 modul di bawah `/api` |
 | Modul | `backend/src/modules/<fitur>/*.routes.ts` | Algoritma tiap fitur (auth, schedules, profile, sessions, exams, summaries, help, admin, payments) |
-| Validasi | `backend/src/middleware/validate.ts`, `utils/schemas.ts` | Skema **zod**; input salah → 400 `VALIDATION_ERROR` |
+| Validasi | `backend/src/middleware/validate.ts`, `utils/schemas.ts` | Skema **zod**; input salah → 422 `VALIDATION_ERROR` |
 | Auth | `backend/src/middleware/auth.ts` | Cek JWT + cek status akun ke DB di **setiap** request |
 | Penyimpanan | `backend/src/db.ts`, `schema.sql`, `migrations/*.sql` | PostgreSQL (Supabase). Transaksi lewat `withTx` |
 | Frontend | `frontend/src/app` (layar), `services/*` (panggilan API), `context/*` (state) | Expo Router berbasis file |
@@ -91,7 +91,7 @@ erDiagram
 | Jadwal `/schedules` | `POST /`, `/:id/materials`, `/:id/materials/:mid/attachments` | `GET /`, `/:id` | `PUT /:id`, `PATCH /:id/materials/:mid` | `DELETE /:id`, materi, lampiran |
 | File `/files` | | `GET /attachments/:id?sig=` (tanpa login, wajib tanda tangan) | | |
 | Profil `/profile` | | `GET /`, `/settings`, `/avatar/:userId` | `PATCH /`, `PUT /avatar`, `PATCH /settings` | `DELETE /avatar` |
-| Sesi fokus `/sessions` | `POST /` | `GET /`, `/stats` | `PATCH /:id` | |
+| Sesi fokus `/sessions` | `POST /` | `GET /`, `/stats`, `/weekly` | `PATCH /:id` | |
 | Ujian `/exams` | `POST /` | `GET /`, `/next`, `/:id` | `PATCH /:id` | `DELETE /:id` |
 | Ringkasan AI `/summaries` | `POST /` (teks atau file) | `GET /`, `/quota`, `/:id` | `PATCH /:id` (simpan/judul) | `DELETE /:id` |
 | Bantuan `/help` | `POST /reports` | `GET /faqs`, `/support` | | |
@@ -117,7 +117,7 @@ flowchart TD
     AD -- role != admin --> E403b[403 FORBIDDEN]
     AU -- tidak --> V
     AD --> V[validate zod]
-    V -- gagal --> E400[400 VALIDATION_ERROR + detail per field]
+    V -- gagal --> E422[422 VALIDATION_ERROR + detail per field]
     V --> O[Cek kepemilikan: WHERE user_id = req.user.id]
     O -- bukan miliknya --> E404[404 ..._NOT_FOUND]
     O --> BR[Cek aturan bisnis<br/>kuota, duplikat, status]
@@ -177,11 +177,14 @@ Frontend (`services/api.ts`) mengubah respons gagal menjadi `ApiError` dengan `c
   - `completed`/`skipped`: `completed_at = endedAt ?? now()`, `started_at = completed_at − focusMinutes`.
   - `in_progress`: `started_at = startedAt ?? now()`. `planned`: belum punya waktu mulai.
 - `PATCH /:id` memindah status: ke `in_progress` mengisi `started_at`, ke `completed/skipped` mengisi `completed_at`, kembali ke `planned/in_progress` mengosongkan `completed_at`.
-- `GET /stats` menghitung total menit fokus dan statistik yang dipakai di Beranda dan Profil.
+- `GET /stats` menghitung total menit fokus dan statistik yang dipakai di Profil.
+- `GET /weekly` merekap minggu berjalan (Senin–Minggu, WIB) untuk kartu **Rekap belajar** di Beranda: jam fokus, sesi selesai, persentase naik/turun dibanding minggu lalu, dan bagian hari paling fokus (pagi/siang/sore/malam).
+- Timer berbunyi dan bergetar saat waktu habis, dan memberi peringatan saat sisa 1 menit. Di HP, notifikasi lokal dijadwalkan ke jam selesai sehingga tetap muncul walau aplikasi di latar belakang (`services/focus-alerts.ts`).
 
 ### 4.4 Hitung Mundur Ujian (`modules/exams`)
 - `examAt` wajib ISO 8601 dengan offset, misalnya `2026-12-10T08:30:00+07:00`.
 - `GET /next` mengembalikan ujian terdekat yang belum lewat (untuk kartu di Beranda).
+- **Ujian dari Jadwal Belajar**: form Tambah/Edit Mata Kuliah punya Waktu, Ruangan, dan Catatan (sama dengan form Tambah Ujian). Backend membuat/memperbarui baris `exams` dengan `course_id` (migrasi 007). Mengubah tanggal di Daftar Ujian ikut mengubah tanggal mata kuliah; menghapus mata kuliah menghapus ujiannya.
 
 ### 4.5 Ringkasan AI (`modules/summaries`)
 
@@ -345,4 +348,4 @@ flowchart TD
 
 ---
 
-*Sumber: `backend/src/**`, `backend/schema.sql`, `backend/migrations/001–006`, `frontend/src/**`. Test otomatis: `cd backend && npm test` (109 test).*
+*Sumber: `backend/src/**`, `backend/schema.sql`, `backend/migrations/001–007`, `frontend/src/**`. Test otomatis: `cd backend && npm test` (112 test).*

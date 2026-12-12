@@ -28,6 +28,18 @@ const COPY = {
   edit: { title: 'Edit Mata Kuliah', hint: 'Perbarui detail mata kuliah dan target ujianmu.', submit: 'Simpan Perubahan' },
 };
 
+/** "8.5" / "08:30" / "0830" -> "08.30"; "" -> ""; tidak valid -> null */
+function normalizeTime(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return '';
+  const m = v.match(/^(\d{1,2})(?:[.:]?(\d{2}))?$/);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? '0');
+  if (h > 23 || min > 59) return null;
+  return `${String(h).padStart(2, '0')}.${String(min).padStart(2, '0')}`;
+}
+
 export default function CourseForm({ mode, initial, onSubmit, onCancel }: Props) {
   const currentUser = useCurrentUser();
   const copy = COPY[mode];
@@ -37,12 +49,15 @@ export default function CourseForm({ mode, initial, onSubmit, onCancel }: Props)
   const [name, setName] = useState(initial?.name ?? '');
   const [examDate, setExamDate] = useState(initial?.examDate ?? '');
   const [hoursPerDay, setHoursPerDay] = useState(initial?.hoursPerDay ?? 2);
+  const [examTime, setExamTime] = useState(initial?.exam?.time ?? '');
+  const [room, setRoom] = useState(initial?.exam?.room ?? '');
+  const [notes, setNotes] = useState(initial?.exam?.notes ?? '');
   const [rows, setRows] = useState<Row[]>(() =>
     initial?.materials.length
       ? initial.materials.map((m) => ({ key: m.id, id: m.id, title: m.title }))
       : [{ key: 'row-init', title: '' }],
   );
-  const [errors, setErrors] = useState<{ name?: string; examDate?: string; materials?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; examDate?: string; examTime?: string; materials?: string }>({});
   const [saving, setSaving] = useState(false);
 
   const addRow = () => setRows((prev) => [...prev, { key: nextKey(), title: '' }]);
@@ -59,12 +74,17 @@ export default function CourseForm({ mode, initial, onSubmit, onCancel }: Props)
     const next: typeof errors = {};
     if (!name.trim()) next.name = 'Nama mata kuliah wajib diisi';
     if (!examDate) next.examDate = 'Pilih tanggal ujian';
+    const time = normalizeTime(examTime);
+    if (time === null) next.examTime = 'Format waktu HH.MM, mis. 08.00';
     if (!materials.length) next.materials = 'Tambahkan minimal satu materi';
     setErrors(next);
     if (Object.keys(next).length) return;
     setSaving(true);
     try {
-      await onSubmit({ name: name.trim(), examDate, hoursPerDay, materials });
+      await onSubmit({
+        name: name.trim(), examDate, hoursPerDay, materials,
+        exam: { time: time || undefined, room: room.trim(), notes: notes.trim() },
+      });
     } catch {
       // pesan error sudah ditampilkan oleh ScheduleProvider
     } finally {
@@ -124,6 +144,38 @@ export default function CourseForm({ mode, initial, onSubmit, onCancel }: Props)
                 <Select value={hoursPerDay} options={HOUR_OPTIONS} onChange={setHoursPerDay} title="Belajar per Hari" />
               </View>
             </View>
+
+            {/* detail ujian: sama dengan form Tambah Ujian di Daftar Ujian, otomatis masuk ke Daftar Ujian */}
+            <View style={styles.cols}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Waktu</Text>
+                <TextInput
+                  value={examTime} onChangeText={setExamTime}
+                  placeholder="10.00" placeholderTextColor={Colors.placeholder}
+                  keyboardType="numbers-and-punctuation"
+                  style={[styles.input, !!errors.examTime && styles.inputError]}
+                />
+                {!!errors.examTime && <Text style={styles.error}>{errors.examTime}</Text>}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Ruangan</Text>
+                <TextInput
+                  value={room} onChangeText={setRoom}
+                  placeholder="Ruang B-204" placeholderTextColor={Colors.placeholder}
+                  style={styles.input}
+                />
+              </View>
+            </View>
+            <Text style={styles.label}>
+              Catatan <Text style={styles.optional}>Opsional</Text>
+            </Text>
+            <TextInput
+              value={notes} onChangeText={setNotes}
+              placeholder="Contoh: Bawa kartu ujian dan kalkulator..." placeholderTextColor={Colors.placeholder}
+              multiline numberOfLines={3} textAlignVertical="top"
+              style={[styles.input, styles.textArea]}
+            />
+            <Text style={styles.examHint}>Ujian ini otomatis muncul di Daftar Ujian & Hitung Mundur.</Text>
 
             {/* materi */}
             <View style={styles.materiHead}>
@@ -191,6 +243,9 @@ const styles = StyleSheet.create({
   inputError: { borderColor: Colors.error, backgroundColor: Colors.errorBg },
   error: { fontSize: 11, color: Colors.error, marginTop: 6 },
   cols: { flexDirection: 'row', gap: 10 },
+  optional: { fontWeight: '400', color: Colors.placeholder },
+  textArea: { minHeight: 80, paddingTop: 12 },
+  examHint: { fontSize: 11, color: Colors.muted, marginTop: 6 },
   materiHead: { flexDirection: 'row', alignItems: 'center', marginTop: 28 },
   materiTitle: { fontSize: 16, fontWeight: '800', color: Colors.text, marginTop: 6 },
   addBtn: {

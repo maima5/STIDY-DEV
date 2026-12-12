@@ -78,6 +78,19 @@ describe('GET /api/sessions & /stats', () => {
     expect((await api().get('/api/sessions/stats').set(u.auth)).body.data.activeDays).toBe(1);
   });
 
+  it('GET /weekly: rekap minggu berjalan + perbandingan minggu lalu', async () => {
+    const u = await registerAndLogin();
+    const lastWeek = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    await api().post('/api/sessions').set(u.auth).send({ focusMinutes: 60 });
+    await api().post('/api/sessions').set(u.auth).send({ focusMinutes: 30 });
+    await api().post('/api/sessions').set(u.auth).send({ focusMinutes: 60, endedAt: lastWeek });
+    const res = await api().get('/api/sessions/weekly').set(u.auth);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ focusHours: 1.5, completedSessions: 2, prevFocusHours: 1, changePercent: 50 });
+    expect(res.body.data.weekStart).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(['pagi', 'siang', 'sore', 'malam']).toContain(res.body.data.bestPeriod);
+  });
+
   it('PATCH sesi milik user lain -> 404', async () => {
     const a = await registerAndLogin();
     const b = await registerAndLogin();

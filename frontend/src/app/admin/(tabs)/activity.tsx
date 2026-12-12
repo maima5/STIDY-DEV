@@ -96,7 +96,8 @@ export default function AdminActivityScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: AdminColors.surface },
   scrollView: { flex: 1, backgroundColor: AdminColors.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  // layar lebar (web/tablet): konten dibatasi agar kartu tidak melebar
+  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' },
   eyebrow: { fontSize: 10.5, letterSpacing: 1.5, fontWeight: '700', color: AdminColors.muted },
   summary: {
     marginTop: 16, backgroundColor: AdminColors.surface, borderWidth: 1, borderColor: AdminColors.border,

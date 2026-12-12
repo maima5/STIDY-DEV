@@ -33,6 +33,16 @@ export interface Course {
   examDate: string;
   hoursPerDay: number;
   materials: Material[];
+  /** Detail ujian (tersinkron dengan Daftar Ujian) */
+  exam?: CourseExam;
+}
+
+export interface CourseExam {
+  id?: string;
+  /** Jam mulai "HH.MM" */
+  time?: string;
+  room?: string;
+  notes?: string;
 }
 
 /** Payload form tambah/edit mata kuliah. Materi tanpa `id` dianggap materi baru. */
@@ -41,6 +51,7 @@ export interface CourseInput {
   examDate: string;
   hoursPerDay: number;
   materials: { id?: string; title: string }[];
+  exam?: { time?: string; room: string; notes: string };
 }
 
 export type MaterialFilter = 'all' | 'done' | 'todo';

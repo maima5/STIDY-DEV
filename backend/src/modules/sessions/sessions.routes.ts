@@ -8,7 +8,7 @@ import { validate } from '../../middleware/validate';
 import { AppError } from '../../utils/errors';
 import { ok, created } from '../../utils/response';
 import { idRule, uuidParam } from '../../utils/schemas';
-import { getUserStudyStats } from './sessions.service';
+import { getUserStudyStats, getWeeklyRecap } from './sessions.service';
 
 const router = Router();
 router.use(requireAuth);
@@ -46,6 +46,11 @@ router.get('/', async (req, res) => {
 
 router.get('/stats', async (req, res) => {
   ok(res, await getUserStudyStats(req.user!.id));
+});
+
+// rekap minggu berjalan (Beranda)
+router.get('/weekly', async (req, res) => {
+  ok(res, await getWeeklyRecap(req.user!.id));
 });
 
 router.post('/', validate(createSchema), async (req, res) => {

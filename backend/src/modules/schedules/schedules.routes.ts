@@ -55,7 +55,33 @@ const courseSchema = z.object({
   examDate: isoDate,
   hoursPerDay: z.coerce.number().int().min(1).max(24),
   materials: z.array(z.object({ id: idRule.optional(), title })).min(1, 'Minimal satu materi').max(200),
+  // detail ujian (sama dengan form Tambah Ujian di Daftar Ujian); disinkronkan ke tabel exams
+  exam: z.object({
+    time: z.string().trim().regex(/^([01]?\d|2[0-3])[.:][0-5]\d$/, 'Format waktu HH.MM, mis. 08.00').optional(),
+    room: z.string().trim().max(100).optional(),
+    notes: z.string().trim().max(1000).optional(),
+  }).optional(),
 });
+
+type ExamInput = z.infer<typeof courseSchema>['exam'];
+
+/** Buat / perbarui ujian tertaut ke course (tampil di Daftar Ujian). Jam default 08.00 WIB. */
+async function syncCourseExam(c: PoolClient, userId: string, courseId: string, name: string, examDate: string, exam: ExamInput) {
+  const time = (exam?.time ?? '').replace('.', ':');
+  const keepTime = !exam?.time;
+  await c.query(
+    `insert into exams (user_id, course_id, subject, exam_at, room, notes)
+     values ($1, $2, $3, ($4 || ' ' || coalesce(nullif($5, ''), '08:00'))::timestamp at time zone $8, nullif($6, ''), nullif($7, ''))
+     on conflict (course_id) where course_id is not null do update set
+       subject = excluded.subject,
+       exam_at = case when $9::boolean
+         then ($4 || ' ' || to_char(exams.exam_at at time zone $8, 'HH24:MI'))::timestamp at time zone $8
+         else excluded.exam_at end,
+       room = case when $10::boolean then excluded.room else exams.room end,
+       notes = case when $11::boolean then excluded.notes else exams.notes end`,
+    [userId, courseId, name, examDate, time, exam?.room ?? '', exam?.notes ?? '', env.APP_TIMEZONE,
+      keepTime, exam?.room !== undefined, exam?.notes !== undefined]);
+}
 
 const materialCreateSchema = z.object({ title });
 
@@ -81,12 +107,17 @@ type Db = Pool | PoolClient;
 const db: Db = pool;
 
 // json_strip_nulls: field kosong (completedAt, summary, url) dihilangkan -> `undefined` di frontend
-const COURSE_JSON = `
+const courseJson = (tz: string) => `
   json_strip_nulls(json_build_object(
     'id', c.id,
     'name', c.name,
     'examDate', to_char(c.exam_date, 'YYYY-MM-DD'),
     'hoursPerDay', c.hours_per_day,
+    'exam', (select json_build_object(
+        'id', e.id,
+        'time', to_char(e.exam_at at time zone ${tz}, 'HH24.MI'),
+        'room', e.room, 'notes', e.notes)
+      from exams e where e.course_id = c.id),
     'materials', coalesce((
       select json_agg(json_build_object(
         'id', m.id,
@@ -121,7 +152,8 @@ function withFileUrls<T extends { materials?: { attachments?: AttachmentRow[] }[
 }
 
 async function fetchCourse(c: Db, courseId: string, userId: string) {
-  const r = await c.query(`select ${COURSE_JSON} from courses c where c.id = $1 and c.user_id = $2`, [courseId, userId]);
+  const r = await c.query(`select ${courseJson('$3')} from courses c where c.id = $1 and c.user_id = $2`,
+    [courseId, userId, env.APP_TIMEZONE]);
   if (!r.rowCount) throw new AppError(404, 'COURSE_NOT_FOUND', 'Mata kuliah tidak ditemukan');
   return withFileUrls(r.rows[0].course);
 }
@@ -143,13 +175,13 @@ async function assertOwned(c: Db, userId: string, courseId: string, materialId?:
 // ---------- courses ----------
 router.get('/', async (req, res) => {
   const r = await query(
-    `select ${COURSE_JSON} from courses c where c.user_id = $1 order by c.exam_date asc, c.created_at asc`,
-    [req.user!.id]);
+    `select ${courseJson('$2')} from courses c where c.user_id = $1 order by c.exam_date asc, c.created_at asc`,
+    [req.user!.id, env.APP_TIMEZONE]);
   ok(res, r.rows.map((row) => withFileUrls(row.course)), undefined, { total: r.rowCount });
 });
 
 router.post('/', validate(courseSchema), async (req, res) => {
-  const { name, examDate, hoursPerDay, materials } = req.body as z.infer<typeof courseSchema>;
+  const { name, examDate, hoursPerDay, materials, exam } = req.body as z.infer<typeof courseSchema>;
   const userId = req.user!.id;
   const course = await withTx(async (c) => {
     const r = await c.query(
@@ -160,6 +192,7 @@ router.post('/', validate(courseSchema), async (req, res) => {
       `insert into course_materials (course_id, title, position)
        select $1, t.title, t.pos - 1 from unnest($2::text[]) with ordinality as t(title, pos)`,
       [courseId, materials.map((m) => m.title)]);
+    await syncCourseExam(c, userId, courseId, name, examDate, exam);
     return fetchCourse(c, courseId, userId);
   });
   created(res, course, 'Jadwal belajar ditambahkan');
@@ -173,7 +206,7 @@ router.get('/:id', async (req, res) => {
 router.put('/:id', validate(courseSchema), async (req, res) => {
   const courseId = uuid(req.params.id);
   const userId = req.user!.id;
-  const { name, examDate, hoursPerDay, materials } = req.body as z.infer<typeof courseSchema>;
+  const { name, examDate, hoursPerDay, materials, exam } = req.body as z.infer<typeof courseSchema>;
 
   const course = await withTx(async (c) => {
     const r = await c.query(
@@ -195,6 +228,7 @@ router.put('/:id', validate(courseSchema), async (req, res) => {
           [courseId, m.title, position]);
       }
     }
+    await syncCourseExam(c, userId, courseId, name, examDate, exam);
     return fetchCourse(c, courseId, userId);
   });
   ok(res, course, 'Jadwal belajar diperbarui');

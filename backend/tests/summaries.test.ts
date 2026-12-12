@@ -164,7 +164,7 @@ describe('kuota harian (gratis 1x, reset 00.00 WIB)', () => {
     const blocked = await summarizeText(u);
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('AI_QUOTA_EXCEEDED');
-    expect(blocked.body.error.message).toContain('Upgrade ke S-Tidy Plus');
+    expect(blocked.body.error.message).toContain('Upgrade ke S-Tidy Premium');
     expect(blocked.body.error.message).toContain('00.00 WIB');
     expect(blocked.body.error.details).toMatchObject({ limit: 1, used: 1, resetAt: expect.any(String) });
     expect((await api().get('/api/summaries/quota').set(u.auth)).body.data).toMatchObject({ used: 1, remaining: 0 });

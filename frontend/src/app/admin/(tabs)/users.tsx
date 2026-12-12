@@ -132,7 +132,8 @@ export default function AdminUsersScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: AdminColors.surface },
   scrollView: { flex: 1, backgroundColor: AdminColors.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  // layar lebar (web/tablet): konten dibatasi agar kartu tidak melebar
+  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' },
   search: {
     marginTop: 16, height: 44, borderRadius: 14, backgroundColor: AdminColors.surface, borderWidth: 1,
     borderColor: AdminColors.border, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10,

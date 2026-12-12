@@ -15,15 +15,16 @@ type Props = {
   onToggle: () => void;
   onReset: () => void;
   onOpenSettings: () => void;
+  endingSoon?: boolean;
 };
 
 const BREAK_BUTTON: [string, string] = ['#D9B062', '#B8893A'];
 
 export default function TimerCard({
-  phase, time, running, idle, session, totalSessions, onToggle, onReset, onOpenSettings,
+  phase, time, running, idle, session, totalSessions, onToggle, onReset, onOpenSettings, endingSoon,
 }: Props) {
   const onBreak = phase === 'break';
-  const hint = running ? 'Tetap fokus, kamu hebat' : idle ? 'Siap untuk dimulai' : 'Timer dijeda';
+  const hint = endingSoon ? 'Tinggal 1 menit lagi!' : running ? 'Tetap fokus, kamu hebat' : idle ? 'Siap untuk dimulai' : 'Timer dijeda';
 
   return (
     <LinearGradient
@@ -46,7 +47,7 @@ export default function TimerCard({
         <View style={styles.face}>
           <Text style={styles.phase}>{onBreak ? 'ISTIRAHAT' : 'BELAJAR'}</Text>
           <Text style={styles.time}>{time}</Text>
-          <Text style={styles.hint}>{hint}</Text>
+          <Text style={[styles.hint, endingSoon && styles.hintWarn]}>{hint}</Text>
         </View>
       </View>
 
@@ -79,6 +80,7 @@ export default function TimerCard({
 const RING = 232;
 
 const styles = StyleSheet.create({
+  hintWarn: { color: '#B7791F', fontWeight: '800' },
   card: {
     borderRadius: 28, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 56, overflow: 'hidden',
     borderWidth: 1, borderColor: Colors.mintBorder, alignItems: 'center',

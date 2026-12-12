@@ -57,6 +57,18 @@ export default function ExamListCard({
             <Feather name="clock" size={13} color={Colors.muted} />
             <Text style={styles.metaText}>Pukul {exam.time}</Text>
           </View>
+          {!!exam.room && !expanded && (
+            <View style={styles.metaRow}>
+              <Feather name="map-pin" size={13} color={Colors.muted} />
+              <Text style={styles.metaText} numberOfLines={1}>{exam.room}</Text>
+            </View>
+          )}
+          {!!exam.notes && (
+            <View style={styles.notes}>
+              <Feather name="file-text" size={12} color={Colors.deep} style={{ marginTop: 2 }} />
+              <Text style={styles.notesText} numberOfLines={expanded ? undefined : 2}>{exam.notes}</Text>
+            </View>
+          )}
         </View>
 
         <View style={[styles.badge, isPast && styles.badgePast]}>
@@ -81,6 +93,12 @@ export default function ExamListCard({
             </View>
           )}
           <View style={styles.actions}>
+            {onCountdown && (
+              <Pressable style={[styles.editBtn, { marginRight: 'auto' }]} onPress={onCountdown}>
+                <Feather name="clock" size={14} color={Colors.deep} />
+                <Text style={[styles.editText, { color: Colors.deep }]}>Hitung mundur</Text>
+              </Pressable>
+            )}
             <Pressable style={styles.editBtn} onPress={onEdit}>
               <Feather name="edit-2" size={14} color={Colors.text} />
               <Text style={styles.editText}>Edit</Text>
@@ -150,6 +168,11 @@ const styles = StyleSheet.create({
   badgeTextPast: {
     color: Colors.error,
   },
+  notes: {
+    flexDirection: 'row', gap: 6, marginTop: 8, backgroundColor: Colors.mintWash,
+    borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7,
+  },
+  notesText: { flex: 1, fontSize: 12, color: Colors.text, lineHeight: 17 },
   expandedArea: {
     marginTop: 14,
     paddingTop: 14,

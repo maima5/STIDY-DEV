@@ -209,7 +209,8 @@ export default function AdminHomeScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: AdminColors.surface },
   scrollView: { flex: 1, backgroundColor: AdminColors.bg },
-  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32 },
+  // layar lebar (web/tablet): konten dibatasi agar kartu tidak melebar
+  scroll: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' },
   eyebrow: { fontSize: 10.5, letterSpacing: 1.5, fontWeight: '700', color: AdminColors.muted },
 
   greetRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
   dateMonth: { fontSize: 9.5, fontWeight: '700', color: AdminColors.muted, letterSpacing: 1 },
 
   heroShadow: { marginTop: 20, borderRadius: 24, backgroundColor: AdminColors.heroEnd, ...AdminShadow.hero },
-  hero: { borderRadius: 24, padding: 20, gap: 6, overflow: 'hidden' },
+  hero: { borderRadius: 22, padding: 18, gap: 4, overflow: 'hidden' },
   ring: {
     position: 'absolute', width: 180, height: 180, borderRadius: 90, borderWidth: 24,
     borderColor: AdminColors.white08,
@@ -231,7 +232,7 @@ const styles = StyleSheet.create({
   heroEyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   heroDot: { width: 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: AdminColors.white },
   heroEyebrow: { fontSize: 10.5, fontWeight: '700', letterSpacing: 1.5, color: AdminColors.white85 },
-  heroNum: { fontSize: 44, fontWeight: '800', color: AdminColors.white },
+  heroNum: { fontSize: 36, fontWeight: '800', color: AdminColors.white },
   heroSub: { fontSize: 12, color: AdminColors.white80 },
   heroPill: {
     alignSelf: 'flex-start', marginTop: 4, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999,
@@ -239,16 +240,16 @@ const styles = StyleSheet.create({
   },
   heroPillText: { fontSize: 11, fontWeight: '600', color: AdminColors.white, letterSpacing: 0.5 },
 
-  grid: { gap: 12 },
-  gridRow: { flexDirection: 'row', gap: 12 },
+  grid: { gap: 10 },
+  gridRow: { flexDirection: 'row', gap: 10 },
 
   card: {
     backgroundColor: AdminColors.surface, borderWidth: 1, borderColor: AdminColors.border,
-    borderRadius: 20, padding: 20, gap: 12,
+    borderRadius: 18, padding: 16, gap: 10,
   },
   cardTitle: { fontSize: 16, fontWeight: '800', color: AdminColors.text, marginTop: 6 },
   percentRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  percent: { fontSize: 32, fontWeight: '800', color: AdminColors.text },
+  percent: { fontSize: 26, fontWeight: '800', color: AdminColors.text },
   percentText: { fontSize: 13, color: AdminColors.muted },
   bar: { height: 10, borderRadius: 999, overflow: 'hidden', flexDirection: 'row' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, columnGap: 12 },

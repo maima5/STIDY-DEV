@@ -88,8 +88,7 @@ export default function AdminDrawer() {
 
         <View style={[styles.divider, { marginTop: 12 }]} />
         <Text style={styles.section}>LAINNYA</Text>
-        {/* TODO: halaman Pusat bantuan belum ada */}
-        <Pressable style={styles.item} onPress={close}>
+        <Pressable style={styles.item} onPress={() => go('/admin/help-center')}>
           <Feather name="help-circle" size={20} color={AdminColors.text} />
           <Text style={styles.itemText}>Pusat bantuan</Text>
         </Pressable>

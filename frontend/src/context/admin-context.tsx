@@ -226,6 +226,11 @@ export function AdminProvider({ children }: { children: ReactNode }) {
         setDialog({ type: 'accessDenied', email: profile?.email ?? '', name: profile?.name ?? '' });
         return;
       }
+      // kesalahan input / aturan bisnis (400, 409, 422, 429): tampilkan pesan dari server apa adanya
+      if (err.status >= 400 && err.status < 500) {
+        showToast({ kind: 'error', icon: 'alert-circle', title: 'Tidak dapat disimpan', sub: err.message });
+        return;
+      }
       serverToast();
       return;
     }
