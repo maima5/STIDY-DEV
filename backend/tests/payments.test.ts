@@ -25,6 +25,22 @@ function mockMidtrans() {
       const order = JSON.parse(String(init?.body)).transaction_details.order_id;
       return Response.json({ token: `tok-${order}`, redirect_url: `https://app.sandbox.midtrans.com/snap/v4/redirection/tok-${order}` }, { status: 201 });
     }
+    if (url.endsWith('/v2/charge')) {
+      const b = JSON.parse(String(init?.body));
+      const order = b.transaction_details.order_id;
+      if (b.payment_type === 'gopay') {
+        return Response.json({ status_code: '201', transaction_id: `mt-${order}`, actions: [
+          { name: 'generate-qr-code', method: 'GET', url: `https://api.sandbox.midtrans.com/qr/${order}` },
+          { name: 'deeplink-redirect', method: 'GET', url: `gojek://gopay/merchanttransfer?tref=${order}` },
+        ] });
+      }
+      if (b.payment_type === 'echannel') {
+        return Response.json({ status_code: '201', transaction_id: `mt-${order}`, bill_key: '990011223344', biller_code: '70012' });
+      }
+      return Response.json({ status_code: '201', transaction_id: `mt-${order}`,
+        va_numbers: [{ bank: b.bank_transfer.bank, va_number: '88080812345678' }] });
+    }
+    if (url.endsWith('/cancel')) return Response.json({ status_code: '200' });
     const m = url.match(/\/v2\/([^/]+)\/status$/);
     if (m) {
       if (statusDown) throw new TypeError('fetch failed');
@@ -41,7 +57,7 @@ function mockMidtrans() {
 function setGateway(orderId: string, transaction_status: string, extra: GatewayRecord = {}) {
   gateway.set(orderId, {
     order_id: orderId, transaction_id: `mt-${orderId}`, transaction_status, status_code: '200',
-    gross_amount: '29000.00', currency: 'IDR', payment_type: 'qris', settlement_time: '2026-12-10 10:15:00', ...extra,
+    gross_amount: '24900.00', currency: 'IDR', payment_type: 'qris', settlement_time: '2026-12-10 10:15:00', ...extra,
   });
 }
 
@@ -50,7 +66,7 @@ const sign = (orderId: string, statusCode: string, gross: string, key = SIGNATUR
 
 function notify(orderId: string, overrides: Record<string, string> = {}, key?: string) {
   const body: Record<string, string> = {
-    order_id: orderId, status_code: '200', gross_amount: '29000.00', transaction_status: 'settlement', ...overrides,
+    order_id: orderId, status_code: '200', gross_amount: '24900.00', transaction_status: 'settlement', ...overrides,
   };
   body.signature_key ??= sign(body.order_id, body.status_code, body.gross_amount, key);
   return api().post('/api/payments/midtrans/notification').send(body);
@@ -102,7 +118,7 @@ describe('paket & checkout', () => {
     const res = await api().get('/api/payments/plans');
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual([
-      expect.objectContaining({ code: 'premium_monthly', price: 29000, currency: 'IDR', durationDays: 30 }),
+      expect.objectContaining({ code: 'premium_monthly', price: 24900, currency: 'IDR', durationDays: 30 }),
       expect.objectContaining({ code: 'premium_yearly', price: 290000, durationDays: 365 }),
     ]);
   });
@@ -123,9 +139,9 @@ describe('paket & checkout', () => {
     expect(res.status).toBe(201);
     const t = res.body.data;
     expect(t).toMatchObject({
-      status: 'pending', amount: 29000, currency: 'IDR', token: `tok-${t.orderId}`,
+      status: 'pending', amount: 24900, currency: 'IDR', token: `tok-${t.orderId}`,
       redirectUrl: `https://app.sandbox.midtrans.com/snap/v4/redirection/tok-${t.orderId}`,
-      plan: { code: 'premium_monthly', name: 'S-Tidy Plus Bulanan', durationDays: 30 },
+      plan: { code: 'premium_monthly', name: 'Premium Bulanan', durationDays: 30 },
     });
     expect(t.orderId).toMatch(/^STIDY-[A-Z0-9]+-[A-F0-9]{8}$/);
     expect(new Date(t.expiresAt).getTime() - Date.now()).toBeGreaterThan(55 * 60_000);
@@ -135,8 +151,8 @@ describe('paket & checkout', () => {
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe(`Basic ${Buffer.from(`${SERVER_KEY}:`).toString('base64')}`);
     expect(JSON.parse(String(init.body))).toEqual({
-      transaction_details: { order_id: t.orderId, gross_amount: 29000 },
-      item_details: [{ id: 'premium_monthly', price: 29000, quantity: 1, name: 'S-Tidy Plus Bulanan' }],
+      transaction_details: { order_id: t.orderId, gross_amount: 24900 },
+      item_details: [{ id: 'premium_monthly', price: 24900, quantity: 1, name: 'Premium Bulanan' }],
       customer_details: { first_name: 'Budi Santoso', email: u.email },
       expiry: { unit: 'minute', duration: 60 },
       callbacks: { finish: 'frontendnew://upgrade' },
@@ -379,5 +395,66 @@ describe('riwayat & cek status dari aplikasi', () => {
     expect((await api().get(`/api/payments/transactions/${orderId}`).set(b.auth)).status).toBe(404);
     expect((await api().get('/api/payments/transactions').set(b.auth)).body.data).toEqual([]);
     expect(await subscription(b)).toEqual({ premium: false, plan: null, endAt: null, daysLeft: 0 });
+  });
+});
+
+describe('checkout dalam aplikasi (GoPay / Virtual Account)', () => {
+  it('VA BCA: nomor VA & invoice tersimpan, request Core API benar', async () => {
+    const fetchSpy = mockMidtrans();
+    const u = await registerAndLogin();
+    const res = await checkout(u, { planCode: 'premium_monthly', method: 'va', bank: 'bca' });
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({
+      status: 'pending', amount: 24900, paymentChannel: 'bca', vaNumber: '88080812345678', simulated: false,
+    });
+    expect(res.body.data.invoiceNumber).toMatch(/^INV\/ST\/\d{4}\/\d{4}$/);
+    const body = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ payment_type: 'bank_transfer', bank_transfer: { bank: 'bca' } });
+  });
+
+  it('GoPay: deeplink & QR; Mandiri: bill key + biller code', async () => {
+    mockMidtrans();
+    const u = await registerAndLogin();
+    const g = (await checkout(u, { planCode: 'premium_monthly', method: 'gopay' })).body.data;
+    expect(g.actionUrl).toMatch(/^gojek:/);
+    expect(g.qrUrl).toContain('/qr/');
+    const m = (await checkout(u, { planCode: 'premium_monthly', method: 'va', bank: 'mandiri' })).body.data;
+    expect(m).toMatchObject({ vaNumber: '990011223344', billerCode: '70012' });
+    // ganti metode -> transaksi GoPay lama dibatalkan
+    expect(await trxStatus(g.orderId)).toBe('failed');
+  });
+
+  it('metode yang sama memakai ulang transaksi pending; VA tanpa bank ditolak', async () => {
+    mockMidtrans();
+    const u = await registerAndLogin();
+    const a = (await checkout(u, { planCode: 'premium_monthly', method: 'va', bank: 'bni' })).body.data;
+    const b = (await checkout(u, { planCode: 'premium_monthly', method: 'va', bank: 'bni' })).body.data;
+    expect(b.orderId).toBe(a.orderId);
+    expect((await checkout(u, { planCode: 'premium_monthly', method: 'va' })).status).toBe(422);
+  });
+
+  it('mode simulasi tanpa Server Key: VA tiruan, simulate lunas mengaktifkan premium', async () => {
+    env.MIDTRANS_SERVER_KEY = '';
+    const u = await registerAndLogin();
+    const t = (await checkout(u, { planCode: 'premium_monthly', method: 'va', bank: 'bca' })).body.data;
+    expect(t).toMatchObject({ simulated: true, status: 'pending' });
+    expect(t.vaNumber).toMatch(/^8808\d+/);
+    const paid = await api().post(`/api/payments/transactions/${t.orderId}/simulate`).set(u.auth).send({ result: 'paid' });
+    expect(paid.body.data.status).toBe('paid');
+    expect((await subscription(u)).premium).toBe(true);
+  });
+
+  it('simulate gagal & transaksi non-simulasi tidak bisa disimulasikan', async () => {
+    env.MIDTRANS_SERVER_KEY = '';
+    const u = await registerAndLogin();
+    const t = (await checkout(u, { planCode: 'premium_monthly', method: 'gopay' })).body.data;
+    const failed = await api().post(`/api/payments/transactions/${t.orderId}/simulate`).set(u.auth).send({ result: 'failed' });
+    expect(failed.body.data.status).toBe('failed');
+
+    env.MIDTRANS_SERVER_KEY = SERVER_KEY;
+    mockMidtrans();
+    const real = (await checkout(u, { planCode: 'premium_monthly', method: 'gopay' })).body.data;
+    const res = await api().post(`/api/payments/transactions/${real.orderId}/simulate`).set(u.auth).send({ result: 'paid' });
+    expect(res.status).toBe(400);
   });
 });

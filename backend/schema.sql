@@ -145,6 +145,8 @@ create table subscription_plans (
   price         numeric(12,2) not null check (price >= 0),
   currency      char(3)      not null default 'IDR',
   duration_days int          not null check (duration_days > 0),
+  original_price numeric(12,2) check (original_price is null or original_price >= 0), -- harga coret
+  features      jsonb        not null default '[]'::jsonb,  -- daftar keunggulan paket
   is_active     boolean      not null default true,
   created_at    timestamptz  not null default now()
 );
@@ -161,6 +163,13 @@ create table transactions (
   payment_method         varchar(50),
   gateway_transaction_id varchar(100),
   payment_url            text,                           -- supaya detail transaksi pending bisa dibuka lagi
+  invoice_number         varchar(30),                    -- INV/ST/MMYY/NNNN
+  payment_channel        varchar(20),                    -- gopay | bca | bni | bri | mandiri
+  va_number              varchar(50),                    -- nomor virtual account (Mandiri: bill key)
+  biller_code            varchar(20),
+  action_url             text,                           -- deeplink GoPay
+  qr_url                 text,
+  is_simulated           boolean not null default false, -- mode simulasi (dev, tanpa Midtrans)
   expires_at             timestamptz,
   paid_at                timestamptz,
   created_at             timestamptz not null default now(),
@@ -168,6 +177,8 @@ create table transactions (
 );
 create index transactions_user_idx   on transactions (user_id, created_at desc);
 create index transactions_status_idx on transactions (status);
+create sequence invoice_seq;
+create unique index transactions_invoice_uq on transactions (invoice_number) where invoice_number is not null;
 create trigger transactions_updated before update on transactions
   for each row execute function set_updated_at();
 
