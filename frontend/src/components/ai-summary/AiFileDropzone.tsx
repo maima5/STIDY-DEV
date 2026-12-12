@@ -89,14 +89,10 @@ export default function AiFileDropzone({
       <Text style={styles.dropTitle}>{AI_FILE_UPLOAD_COPY.dropTitle}</Text>
       <Text style={styles.dropSubtitle}>{AI_FILE_UPLOAD_COPY.dropSubtitle}</Text>
 
-      <Pressable
-        onPress={onPickFile}
-        style={({ pressed }) => [styles.pickBtn, pressed && styles.pickBtnPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Pilih File"
-      >
+      {/* Bukan Pressable: dropzone induk sudah menangani tekan (hindari <button> bersarang di web) */}
+      <View style={styles.pickBtn}>
         <Text style={styles.pickBtnText}>{AI_FILE_UPLOAD_COPY.pickBtnLabel}</Text>
-      </Pressable>
+      </View>
     </Pressable>
   );
 }

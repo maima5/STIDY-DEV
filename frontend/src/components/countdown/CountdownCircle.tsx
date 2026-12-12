@@ -48,8 +48,6 @@ export default function CountdownCircle({ parts }: Props) {
           strokeDasharray={CIRCUMFERENCE}
           strokeDashoffset={strokeDashoffset}
           strokeLinecap="round"
-          rotation="-90"
-          origin={`${SIZE / 2}, ${SIZE / 2}`}
         />
       </Svg>
 
@@ -76,6 +74,10 @@ const styles = StyleSheet.create({
   },
   svg: {
     position: 'absolute',
+    // Putar seluruh SVG agar arc mulai dari atas. Dulu pakai prop rotation/origin
+    // di <Circle>, tapi di web react-native-svg mengubahnya jadi atribut
+    // `transform-origin` yang tidak valid di DOM React.
+    transform: [{ rotate: '-90deg' }],
   },
   center: {
     alignItems: 'center',
